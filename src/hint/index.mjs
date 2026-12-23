@@ -8,6 +8,12 @@ function categories(list, skip = new Set()) {
     .map((e) => String(e.category || '').trim() || '未分类')))
 }
 
+function componentNames(list) {
+  return Array.from(new Set((Array.isArray(list) ? list : [])
+    .filter((e) => e && e.name && e.queryable !== false)
+    .map((e) => String(e.name))))
+}
+
 // skipped：因历史引用被保留（实际没隐藏）的工具名——它们的类别不能算「已隐藏」。
 export function buildEntryHint(toolsCatalog, componentsCatalog, cfg, skipped = []) {
   const skip = new Set(Array.isArray(skipped) ? skipped.map(String) : [])
@@ -18,15 +24,20 @@ export function buildEntryHint(toolsCatalog, componentsCatalog, cfg, skipped = [
       .filter((e) => e && e.name && e.queryable !== false)
       .map((e) => String(e.category || '').trim() || '卡片组件')))
     : []
+  const compNames = hideComponents ? componentNames(componentsCatalog) : []
   if (!toolCats.length && !compCats.length) return ''
   const parts = []
   if (toolCats.length) parts.push('工具 — ' + toolCats.join('、'))
   if (compCats.length) parts.push('组件 — ' + compCats.join('、'))
-  return [
+  const lines = [
     HINT_MARK + '本机有一部分工具/组件已从请求中隐藏（隐藏 ≠ 禁用，按名字仍可调用）。',
     '- 用工具/组件时优先使用当前请求里已展示的；没有合适的时，先调 find_capability 按类别（category）、标签（tag）或关键词（query）查询，查到名字后直接用。',
     '- 已隐藏的类别：' + parts.join('；') + '。',
-  ].join('\n')
+  ]
+  if (compNames.length) {
+    lines.push('- 已隐藏的组件（共 ' + compNames.length + ' 个；卡片说明书 genui:cards 已隐藏，要画卡片先用 find_capability 按组件名/类别/关键词查 schema 与写法，再输出 schemaJson 代码块）：' + compNames.join('、') + '。')
+  }
+  return lines.join('\n')
 }
 
 export function insertEntryHint(body, hint) {

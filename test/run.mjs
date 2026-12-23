@@ -249,6 +249,7 @@ test('entry hint: 类别汇总 + 插入 system（string/array）+ 去重', () =>
   const comps = [{ name: 'CardA', category: '图表' }]
   const h = buildEntryHint(tools, comps, { components: { hide: true } })
   if (!h.includes('桌面') || !h.includes('未分类') || !h.includes('图表') || h.includes('常用')) throw new Error('hint 类别不对: ' + h)
+  if (!h.includes('CardA')) throw new Error('hint 没列出组件名: ' + h)
   if (h.includes('桌面、桌面')) throw new Error('类别没去重: ' + h)
   if (buildEntryHint([{ name: 'x', disable: false }], [], { components: { hide: true } })) throw new Error('无隐藏项不该有 hint')
   if (buildEntryHint([], comps, { components: { hide: false } })) throw new Error('组件 hide=false 不该列组件类别')
