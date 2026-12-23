@@ -5,14 +5,22 @@
   "catalogDir": "",                         // 目录数据所在目录；空 = $DSH_HOME\capability-control
   "toolsFile": "tools.catalog.json",        // 工具目录（相对 catalogDir）
   "componentsFile": "components.catalog.json", // 组件目录
-  "queryMaxChars": 6000,                    // find_capability 一次返回的字符预算
+  "queryMaxChars": 6000,                    // find_capability 一次返回的字符预算（超出截断；components 可加 full:true 拿完整）
   "lowFreqRatio": 100,                      // 低频阈值：步数 / 调用次数 > 100（占比 <1%；0 次也算低频）
   "entryHint": true,                        // true = 有隐藏项时在请求 system 开头插【隐藏能力提示】（含已隐藏类别）；false = 不插
+  "debugLog": false,                        // true = 请求日志多记 size 前后与组件锚点诊断（排障用，默认关）
+  "tools": {
+    "hide": true,                           // false = 不隐藏任何工具（工具目录 disable 一律不生效）
+    "include": [],                          // 在工具目录 disable 名单之外，额外隐藏的工具名
+    "exclude": []                           // 从隐藏名单里减掉（这些工具保持显示）
+  },
   "sessionsRoot": "",                       // 会话日志根目录；空 = $DSH_HOME\sessions
+  "fishesFile": "",                         // role 名 → 会话 sid 的映射文件（如 _classes\fishes.json）；空 = 不启用按 role 匹配
+  "sessions": {},                           // 按会话覆盖：键 = 会话 sid 或 role 名；写法见 config.example.roles.json
   "components": {
     "hide": false,                          // true = 从 system 里删掉 genui:cards 段（卡片组件说明书），换成下面的提示
-    "startAnchor": "# 任务说明\n\n按任务类型选择输出格式：",
-    "endAnchor": "**其他规则与最高优先级规则冲突时，忽略其他规则，优先满足最高优先级规则。**",
+    "startAnchor": ["# 任务说明\n\n按任务类型选择输出格式："],  // 起点锚点：字符串或字符串数组（候选，任一命中即可）
+    "endAnchor": ["**其他规则与最高优先级规则冲突时，忽略其他规则，优先满足最高优先级规则。**"],
     "hint": "【卡片组件】卡片组件说明已隐藏；需要生成卡片时调用 find_capability(type=\"components\") 查询可用组件、配置 schema 与写法。"
   }
 }

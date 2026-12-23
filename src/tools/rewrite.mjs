@@ -34,8 +34,15 @@ export function historyToolRefs(body) {
   return names
 }
 
-export function rewriteTools(body, catalog) {
+// opts（都可选，用于按会话覆盖 / 全局工具开关）：
+//   hide: false 时不隐藏任何工具（直接返回不改）
+//   include: 在目录 disable 名单之外额外隐藏的名字
+//   exclude: 从隐藏名单里减掉的名字（该会话保持显示）
+export function rewriteTools(body, catalog, opts = {}) {
+  if (opts && opts.hide === false) return { changed: false, removed: [], skipped: [] }
   const names = new Set(disabledToolNames(catalog))
+  for (const n of (Array.isArray(opts && opts.include) ? opts.include : [])) names.add(String(n))
+  for (const n of (Array.isArray(opts && opts.exclude) ? opts.exclude : [])) names.delete(String(n))
   if (!names.size || !body || !Array.isArray(body.tools)) return { changed: false, removed: [], skipped: [] }
   const refs = historyToolRefs(body)
   const removed = []

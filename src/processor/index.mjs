@@ -4,9 +4,11 @@
 //   "hooks": { "processors": [ { "id": "capability-control",
 //     "module": "E:/rpg/dsh/publish/dsh-capability-control/src/processor/index.mjs",
 //     "config": { "configPath": "E:/rpg/dsh/dsh-home/capability-control/config.json" } } ] }
-// 每轮请求：① 工具模块按目录里 disable:true 的名字从 tools 数组删项；② 组件模块（config.components.hide）删 system 的 genui 段。
-import { loadConfig } from '../config/index.mjs'
-import { readToolsCatalog, readComponentsCatalog } from '../catalog/store.mjs'
+// 每轮请求：① 工具模块按目录里 disable:true 的名字（再按会话覆盖的 include/exclude）从 tools 数组删项；
+// ② 组件模块（components.hide）删 system / role=system 消息里的 genui 段；③ 入口提示（entryHint）。
+// 按会话覆盖：effectiveSettings(cfg, sid)——config.sessions 里键为 sid 或 role 名（经 fishesFile 解析）。
+import { loadConfig, effectiveSettings } from '../config/index.mjs'
+import { readToolsCatalog, readComponentsCatalog, writeLastApply } from '../catalog/store.mjs'
 import { rewriteTools } from '../tools/rewrite.mjs'
 import { rewriteComponents } from '../components/rewrite.mjs'
 import { buildEntryHint, insertEntryHint } from '../hint/index.mjs'
@@ -23,14 +25,26 @@ export function create({ config = {} } = {}) {
       if (!body || isCompact) return {}
       const cfg = readCfg()
       if (!cfg || cfg.enabled === false) return {}
+      const eff = effectiveSettings(cfg, sid)
+      if (!eff.enabled) return {}
+      const dbg = cfg.debugLog === true
       let sizeBefore = -1
-      try { sizeBefore = JSON.stringify(body).length } catch {}
+      if (dbg) { try { sizeBefore = JSON.stringify(body).length } catch {} }
       const toolsCatalog = readToolsCatalog(cfg)
-      const rt = rewriteTools(body, toolsCatalog)
-      const rc = rewriteComponents(body, cfg)
+      const compsCatalog = readComponentsCatalog(cfg)
+      const rt = rewriteTools(body, toolsCatalog, { hide: eff.hideTools, include: eff.toolsInclude, exclude: eff.toolsExclude })
+      const compCfg = eff.hideComponents === !!(cfg.components && cfg.components.hide)
+        ? cfg
+        : { ...cfg, components: { ...(cfg.components || {}), hide: eff.hideComponents } }
+      const rc = rewriteComponents(body, compCfg)
+      writeLastApply(cfg, { t: Date.now(), sid: sid || '', hideComponents: eff.hideComponents, componentsHidden: !!rc.changed, removedTools: (rt.removed && rt.removed.length) || 0 })
       let hintAdded = false
-      if (cfg.entryHint !== false) {
-        const hint = buildEntryHint(toolsCatalog, readComponentsCatalog(cfg), cfg, rt.skipped || [])
+      if (eff.entryHint) {
+        const hint = buildEntryHint(toolsCatalog, compsCatalog, cfg, rt.skipped || [], {
+          hiddenToolNames: rt.removed,
+          hideComponents: eff.hideComponents,
+          componentsHidden: !!rc.changed,
+        })
         if (hint) hintAdded = insertEntryHint(body, hint).changed
       }
       const changed = rt.changed || rc.changed || hintAdded
@@ -38,11 +52,11 @@ export function create({ config = {} } = {}) {
         log('[capability-control] skipped (history ref): ' + rt.skipped.join(','))
       }
       if (changed && typeof log === 'function') {
-        let sizeAfter = -1
-        try { sizeAfter = JSON.stringify(body).length } catch {}
-        log('[capability-control] applied removed=' + ((rt.removed && rt.removed.length) || 0) + ' components=' + !!rc.changed + ' hint=' + hintAdded + ' size=' + sizeBefore + '->' + sizeAfter)
+        let tail = ''
+        if (dbg) { let sizeAfter = -1; try { sizeAfter = JSON.stringify(body).length } catch {}; tail = ' size=' + sizeBefore + '->' + sizeAfter }
+        log('[capability-control] applied removed=' + ((rt.removed && rt.removed.length) || 0) + ' components=' + !!rc.changed + ' hint=' + hintAdded + tail)
       }
-      if (!rc.changed && cfg.components && cfg.components.hide && typeof log === 'function') {
+      if (dbg && !rc.changed && eff.hideComponents && typeof log === 'function') {
         const sys = body.system
         const kind = Array.isArray(sys) ? 'array(' + sys.length + ')' : typeof sys
         const texts = Array.isArray(sys) ? sys.map((b) => (b && typeof b.text === 'string') ? b.text : '').join('\n') : (typeof sys === 'string' ? sys : '')

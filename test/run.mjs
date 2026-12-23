@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { loadConfig } from '../src/config/index.mjs'
+import { loadConfig, effectiveSettings } from '../src/config/index.mjs'
 import { readToolsCatalog, writeToolsCatalog } from '../src/catalog/store.mjs'
 import { rewriteTools } from '../src/tools/rewrite.mjs'
 import { matchTools, formatTools } from '../src/tools/query.mjs'
@@ -347,6 +347,78 @@ test('runListTool update scan: 名单外/名单内分开，0 次不列，含缓�
   if (out.includes('qq_send_voice')) throw new Error('名单内 0 次的不该列')
   if (out.includes('capability_init') || inBlock.includes('capability_update') || outBlock.includes('capability_update')) throw new Error('清单维护工具不该出现在候选/名单内块')
   if (!out.includes('前缀缓存')) throw new Error('缺少缓存提示')
+})
+
+test('config: 按会话覆盖（sid 精确 / role 经 fishesFile / tools include+exclude / hide / components / entryHint）', () => {
+  const dir = tmpDir('ses')
+  const fishes = path.join(dir, 'fishes.json')
+  fs.writeFileSync(fishes, JSON.stringify({ fishes: { tech: { session: 'session-tech-1' }, test: { session: 'session-test-1' } } }), 'utf8')
+  const cfg = loadConfig(path.join(dir, 'nope.json'))
+  cfg.fishesFile = fishes
+  cfg.components.hide = true
+  cfg.sessions = {
+    'session-abc': { enabled: false },
+    tech: { toolsExclude: ['web_search'], toolsInclude: ['x1'] },
+    'session-test-1': { tools: { hide: false }, components: { hide: false }, entryHint: false },
+  }
+  const a = effectiveSettings(cfg, 'session-abc')
+  if (a.enabled !== false) throw new Error('sid enabled=false 应生效')
+  const t = effectiveSettings(cfg, 'session-tech-1')
+  if (t.enabled !== true || t.toolsExclude.join() !== 'web_search' || t.toolsInclude.join() !== 'x1' || t.hideComponents !== true) throw new Error('role 覆盖不对: ' + JSON.stringify(t))
+  const s = effectiveSettings(cfg, 'session-test-1')
+  if (s.hideTools !== false || s.hideComponents !== false || s.entryHint !== false) throw new Error('sid 覆盖不对: ' + JSON.stringify(s))
+  const cfg2 = loadConfig(path.join(dir, 'nope.json'))
+  cfg2.sessions = { tech: { toolsExclude: ['a'] } }
+  if (effectiveSettings(cfg2, 'session-tech-1').toolsExclude.length) throw new Error('fishesFile 空时不该按 role 匹配')
+})
+
+test('tools rewrite: 会话覆盖 hide/include/exclude', () => {
+  const cat = [{ name: 'a', disable: true }, { name: 'b', disable: true }]
+  const b1 = { tools: [{ name: 'a' }, { name: 'b' }, { name: 'c' }] }
+  const r1 = rewriteTools(b1, cat, { exclude: ['a'], include: ['c'] })
+  if (r1.removed.sort().join() !== 'b,c') throw new Error('exclude/include: ' + r1.removed)
+  const b2 = { tools: [{ name: 'a' }] }
+  if (rewriteTools(b2, cat, { hide: false }).changed) throw new Error('hide=false 不该改')
+})
+
+test('components rewrite: 锚点数组候选取一 + 数组 content 混非 text 块不动', () => {
+  const cfg = { components: { hide: true, startAnchor: ['不存在', 'S'], endAnchor: ['E'], hint: 'H' } }
+  const body = { system: 'a S b E c' }
+  const r = rewriteComponents(body, cfg)
+  if (!r.changed || body.system !== 'a H c') throw new Error('多候选锚点不对')
+  const msg = { role: 'system', content: [{ type: 'text', text: 'a S b E c' }, { type: 'image', source: {} }] }
+  const b2 = { messages: [msg] }
+  if (rewriteComponents(b2, cfg).changed) throw new Error('混非 text 块不该改')
+  if (msg.content.length !== 2) throw new Error('不该改动 content')
+})
+
+test('components query: formatComponents 超预算截断 + full 完整', () => {
+  const comp = { name: 'TinyX', category: '卡片组件', when: 'w', schema: 'S'.repeat(3000) }
+  const t1 = formatComponents([comp], 1000)
+  if (!t1.includes('已截断') || !t1.includes('full=true')) throw new Error('截断提示不对: ' + t1.slice(0, 200))
+  const t2 = formatComponents([comp], 1000, { full: true })
+  if (t2.includes('已截断') || !t2.includes('S'.repeat(3000))) throw new Error('full 应完整')
+})
+
+test('entry hint: actual 实际隐藏名单（会话覆盖 / 组件没隐藏成功时不硬说隐藏）', () => {
+  const tools = [{ name: 't1', disable: true, category: '桌面' }, { name: 't2', disable: true, category: 'QQ' }]
+  const comps = [{ name: 'CardA', category: '图表' }]
+  const h = buildEntryHint(tools, comps, { components: { hide: true } }, [], { hiddenToolNames: ['t2'], hideComponents: true, componentsHidden: false })
+  if (h.includes('桌面') || !h.includes('QQ') || h.includes('图表') || h.includes('CardA')) throw new Error('actual 没生效: ' + h)
+})
+
+test('processor: 按会话 enabled=false 不改请求', async () => {
+  const dir = tmpDir('procses')
+  const cfgPath = path.join(dir, 'config.json')
+  fs.writeFileSync(cfgPath, JSON.stringify({ catalogDir: dir, sessions: { 'session-off': { enabled: false } } }), 'utf8')
+  writeToolsCatalog(loadConfig(cfgPath), [{ name: 'x', disable: true }])
+  const p = createProcessor({ config: { configPath: cfgPath } })
+  const body = { tools: [{ name: 'x' }], system: 'S' }
+  const r = await p.onRequest({ sid: 'session-off', isCompact: false, body })
+  if (r.changed) throw new Error('enabled=false 的会话不该改')
+  const body2 = { tools: [{ name: 'x' }], system: 'S' }
+  const r2 = await p.onRequest({ sid: 'other', isCompact: false, body: body2 })
+  if (!r2.changed || body2.tools.length !== 0) throw new Error('其他会话应照常隐藏')
 })
 
 for (const c of cases) {

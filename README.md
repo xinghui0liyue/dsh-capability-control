@@ -17,8 +17,10 @@
   - `components.catalog.json`：组件条目 `{ name, disable, category, tags, when, schema, example, queryable }`
 - **工具隐藏**：`disable: true` 的工具名会在处理器里从请求体 `tools` 数组删项。运行层（DSH 的工具注册表）里工具还在，所以模型按名字仍然可以调用——**隐藏 ≠ 禁用**（省下 schema 占的上下文，不丢能力）。
 - **历史引用保护**：如果请求历史里有 `tool_addition` / `tool_removal` 块引用了某个 disable 工具（DSH 在工具清单变动时写进 `developer` 消息的持久历史），这一轮不删它——删了上游会以 `tool_addition references unknown tool` 返回 400（2026-12-23 踩过）。被保留（实际未隐藏）的工具不计入【隐藏能力提示】的类别，跳过名单记在网关日志的 `skipped (history ref)` 行。
-- **组件隐藏**：配置 `components.hide: true` 时，从 `system` 里把 `genui:cards` 段（卡片组件说明书，约 5.8 万字）按起止锚点切掉，换成一行提示。隐藏后模型不知道组件 schema，就不会画卡片；查询到 schema 后照着输出即可（组件没有注册表校验）。
-- **查询**：常驻工具 `find_capability` 按类型 / 类别 / 标签 / 关键词查目录，**一层返回**（名字 + 自定义描述 + 参数要点；组件带 schema 与示例），总长度受 `queryMaxChars` 预算限制。目录里 `queryable: false` 的条目查询时不展示。
+- **组件隐藏**：配置 `components.hide: true` 时，把 `genui:cards` 段（卡片组件说明书，约 5.8 万字）按起止锚点切掉，换成一行提示。DSH 把 system prompt 的这些段作为 `role: "system"` 的消息放在 `messages` 里（不在顶层 `system`），两处都按锚点替换。隐藏后模型不知道组件 schema，就不会画卡片；查询到 schema 后照着输出即可（组件没有注册表校验）。
+  - 锚点 `startAnchor` / `endAnchor` 可以写字符串，也可以写字符串数组（多候选，任一命中即可），DSH 改文案时留兜底；没命中时 `genui:cards` 会原样发给上游。
+  - 锚点没命中时：下次 `capability_init` / `capability_update` 的 scan 开头会出现一行 ⚠ 警告（读 `last-apply.json` 最近一次请求的结果）；`debugLog: true` 时网关日志还会记 `components anchor-not-found` 诊断行。
+- **查询**：常驻工具 `find_capability` 按类型 / 类别 / 标签 / 关键词查目录，**一层返回**（名字 + 自定义描述 + 参数要点；组件带 schema 与示例），总长度受 `queryMaxChars` 预算限制。超预算时显示会被截断并提示；查组件时可加 `full: true` 拿完整 schema / 示例（不截断）。目录里 `queryable: false` 的条目查询时不展示。
 - **清单维护**：`capability_init`（初始化）/ `capability_update`（增量，默认最近 7 天）逐帧扫会话 zstd 日志，统计工具调用次数、组件使用次数与总步数，把**低频**（步数/调用次数 > 100；0 次也算）列给用户确认，再整理字段、写入清单。维护/查询工具（`capability_init` / `capability_update` / `find_capability`）永远不列为候选；`capability_update` 的 scan 把「名单外低频候选」和「名单内条目（已 disable，窗口内有调用的才列，0 次不列）」分两块展示。
 - **入口提示**：目录里有隐藏项时，处理器在请求 `system` 开头插一条 `【隐藏能力提示】`：说明本机有工具/组件已隐藏（隐藏 ≠ 禁用）、优先用当前已展示的、没有合适的时先调 `find_capability` 按类别/标签/关键词查询，并列出已隐藏的类别（工具类别来自 disable 条目；组件类别在 `components.hide: true` 时列出）。文本随隐藏名单变——名单变时 `tools`/`system` 本来就要变，不会额外扩大缓存失效范围。配置 `entryHint: false` 可关。
 
@@ -66,13 +68,51 @@
 | `enabled` | `true` | 总开关；false 时处理器不改请求 |
 | `catalogDir` | `""` | 目录数据所在目录；空 = `$DSH_HOME\capability-control` |
 | `toolsFile` / `componentsFile` | `tools.catalog.json` / `components.catalog.json` | 目录文件名 |
-| `queryMaxChars` | `6000` | `find_capability` 一次返回的字符预算 |
+| `queryMaxChars` | `6000` | `find_capability` 一次返回的字符预算（超出截断；组件可加 `full: true` 拿完整） |
 | `lowFreqRatio` | `100` | 低频阈值：步数 / 调用次数 > 该值 |
 | `entryHint` | `true` | true = 有隐藏项时在请求 `system` 开头插【隐藏能力提示】；false = 不插 |
+| `debugLog` | `false` | true = 请求日志多记 size 前后与组件锚点诊断（排障用，默认关） |
+| `tools.hide` | `true` | false = 不隐藏任何工具（工具目录 disable 一律不生效） |
+| `tools.include` / `tools.exclude` | `[]` | 全局层面额外隐藏 / 从隐藏名单里减掉的名字 |
+| `sessions` | `{}` | 按会话覆盖（键 = 会话 sid 或 role 名），见下节 |
+| `fishesFile` | `""` | role 名 → 会话 sid 的映射文件（`_classes\fishes.json`）；空 = 不启用按 role 匹配 |
 | `sessionsRoot` | `""` | 会话日志根目录；空 = `$DSH_HOME\sessions` |
 | `components.hide` | `false` | true = 从 system 删掉 `genui:cards` 段 |
-| `components.startAnchor` / `endAnchor` | 见 example | 删段的起止锚点（DSH 升级后文本变了要重新核对） |
+| `components.startAnchor` / `endAnchor` | 见 example | 删段的起止锚点，字符串或字符串数组（DSH 升级后文本变了要重新核对） |
 | `components.hint` | 见 example | 删掉后替换进去的一行提示 |
+
+### 按会话覆盖（sessions）
+
+`sessions` 里可以对单个会话覆盖全局设置。键有两种：
+
+- 会话 sid 全名（`session-xxxx…`）：精确匹配，优先。
+- 鱼类 role 名：`subject` / `tech` / `core` / `search` / `test`。**要用 role 名必须先配 `fishesFile`**（如 `E:/rpg/dsh/dafeiyu/_classes/fishes.json`，插件读其中 `fishes.<role>.session` 解析成当前会话 sid）；`fishesFile` 默认为空 = 不启用按 role 匹配，只认 sid。用 role 名的好处是鱼换代会自动跟到新会话。
+
+每个会话可写的字段（都可选，不写就沿用全局）：
+
+| 字段 | 作用 |
+|---|---|
+| `enabled` | `false` = 这个会话完全不改请求（不删工具、不删组件、不插提示） |
+| `tools.hide` | `false` = 这个会话不隐藏任何工具 |
+| `toolsInclude` | 在全局隐藏名单之外，该会话额外隐藏的工具名 |
+| `toolsExclude` | 从全局隐藏名单里减掉（该会话显示它们） |
+| `components.hide` | 覆盖全局 `components.hide` |
+| `entryHint` | 覆盖全局 `entryHint` |
+
+完整示例见 `config\config.example.roles.json`，摘要：
+
+```json
+{
+  "fishesFile": "E:/rpg/dsh/dafeiyu/_classes/fishes.json",
+  "sessions": {
+    "tech": { "toolsExclude": ["web_search", "ctx_thin"] },
+    "test": { "tools": { "hide": false }, "components": { "hide": false }, "entryHint": false },
+    "session-f419f986-…": { "enabled": false }
+  }
+}
+```
+
+热读，改完下一轮生效；改一个会话的覆盖只影响它自己的请求前缀，别的会话不受影响。`find_capability` 查询的是全局目录（不按会话过滤）；按会话覆盖只作用于请求改写（隐藏哪些工具、组件段、入口提示）。
 
 ## 已知限制 / 未做
 

@@ -1,0 +1,36 @@
+// config.example.roles.json —— 按会话（sid 或鱼类 role 名）覆盖的写法示例
+// 用法：把下面的 fishesFile 和 sessions 两段合进 $DSH_HOME\capability-control\config.json（其它字段照旧）；
+//       只写想覆盖的字段，没写的沿用全局。改完热读（下一轮请求生效），不用重启。
+//
+// 匹配顺序：先按会话 sid 全名精确匹配 sessions[sid]；没命中再按 role 名匹配——
+//   role 名（subject / tech / core / search / test）通过 fishesFile 里的 fishes.<role>.session 解析成当前会话 id，
+//   鱼换代会自动跟到新会话。fishesFile 留空（默认）= 不启用按 role 匹配，只认 sid。
+//
+// 每个会话可写的字段（都可选）：
+//   "enabled": false                 这个会话完全不改请求（不删工具、不删组件、不插入口提示）
+//   "tools": { "hide": false }       这个会话不隐藏任何工具（仍可隐藏组件）
+//   "toolsInclude": [..]             在全局隐藏名单之外，这个会话额外隐藏这些工具
+//   "toolsExclude": [..]             从全局隐藏名单里减掉（这个会话显示它们）
+//   "components": { "hide": false }  覆盖全局 components.hide
+//   "entryHint": false               覆盖全局 entryHint
+{
+  // 想让 "tech" / "test" 这类 role 键生效，必须填这一行（指向本机的鱼类绑定文件）
+  "fishesFile": "E:/rpg/dsh/dafeiyu/_classes/fishes.json",
+  "sessions": {
+    // 1) 按 role：技术鱼不隐藏 web_search / ctx_thin，另外多隐藏一个工具
+    "tech": {
+      "toolsExclude": ["web_search", "ctx_thin"],
+      "toolsInclude": ["some_tool_name"]
+    },
+    // 2) 按 role：测试鱼不隐藏工具、不隐藏组件、也不插入口提示
+    "test": {
+      "tools": { "hide": false },
+      "components": { "hide": false },
+      "entryHint": false
+    },
+    // 3) 按 sid：这个会话整个都不改请求（sid 精确匹配优先于 role 名）
+    "session-f419f986-b1b2-4da1-b5a9-f6b23e33fc98": {
+      "enabled": false
+    }
+  }
+}

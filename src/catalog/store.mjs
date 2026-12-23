@@ -46,3 +46,16 @@ export function writeComponentsCatalog(cfg, list) {
   writeAtomic(file, JSON.stringify({ components: list }, null, 2) + '\n')
   return file
 }
+
+// 最近一次请求的改写结果（处理器写，scan 时读：用来提示「组件隐藏没生效」这类问题）
+export function lastApplyPath(cfg) {
+  return path.join(defaultCatalogDir(cfg), 'last-apply.json')
+}
+
+export function writeLastApply(cfg, o) {
+  try { writeAtomic(lastApplyPath(cfg), JSON.stringify(o) + '\n') } catch {}
+}
+
+export function readLastApply(cfg) {
+  try { return JSON.parse(fs.readFileSync(lastApplyPath(cfg), 'utf8')) } catch { return null }
+}

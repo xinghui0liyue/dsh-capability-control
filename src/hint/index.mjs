@@ -2,9 +2,9 @@
 // 文本随隐藏名单变（名单变 → tools/system 本来就变，不会额外扩大缓存失效范围）。
 export const HINT_MARK = '【隐藏能力提示】'
 
-function categories(list, skip = new Set()) {
+function categories(list, namesSet) {
   return Array.from(new Set((Array.isArray(list) ? list : [])
-    .filter((e) => e && e.disable === true && !skip.has(String(e.name || '')))
+    .filter((e) => e && namesSet.has(String(e.name || '')))
     .map((e) => String(e.category || '').trim() || '未分类')))
 }
 
@@ -15,16 +15,32 @@ function componentNames(list) {
 }
 
 // skipped：因历史引用被保留（实际没隐藏）的工具名——它们的类别不能算「已隐藏」。
-export function buildEntryHint(toolsCatalog, componentsCatalog, cfg, skipped = []) {
+// actual（可选）：{ hiddenToolNames, hideComponents, componentsHidden } —— 按会话覆盖 / 历史引用跳过 / 组件锚点没命中时，
+//   目录里的 disable 名单不等于实际隐藏的名单，所以由调用方把「实际删了哪些工具、组件段是否真隐藏」传进来；
+//   不传就退回旧行为（用目录 disable 名单、cfg.components.hide）。
+export function buildEntryHint(toolsCatalog, componentsCatalog, cfg, skipped = [], actual = null) {
   const skip = new Set(Array.isArray(skipped) ? skipped.map(String) : [])
-  const toolCats = categories(toolsCatalog, skip)
-  const hideComponents = !!(cfg && cfg.components && cfg.components.hide)
-  const compCats = hideComponents
+  let hiddenNames
+  if (actual && Array.isArray(actual.hiddenToolNames)) {
+    hiddenNames = new Set(actual.hiddenToolNames.map(String))
+  } else {
+    hiddenNames = new Set((Array.isArray(toolsCatalog) ? toolsCatalog : [])
+      .filter((e) => e && e.disable === true)
+      .map((e) => String(e.name || '')))
+  }
+  for (const s of skip) hiddenNames.delete(s)
+  const toolCats = categories(toolsCatalog, hiddenNames)
+  const hideComponents = actual && typeof actual.hideComponents === 'boolean'
+    ? actual.hideComponents
+    : !!(cfg && cfg.components && cfg.components.hide)
+  const compShown = actual && typeof actual.componentsHidden === 'boolean' ? actual.componentsHidden : hideComponents
+  const compHiddenNow = hideComponents && compShown
+  const compCats = compHiddenNow
     ? Array.from(new Set((Array.isArray(componentsCatalog) ? componentsCatalog : [])
       .filter((e) => e && e.name && e.queryable !== false)
       .map((e) => String(e.category || '').trim() || '卡片组件')))
     : []
-  const compNames = hideComponents ? componentNames(componentsCatalog) : []
+  const compNames = compHiddenNow ? componentNames(componentsCatalog) : []
   if (!toolCats.length && !compCats.length) return ''
   const parts = []
   if (toolCats.length) parts.push('工具 — ' + toolCats.join('、'))

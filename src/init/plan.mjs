@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { defaultCatalogDir, defaultSessionsRoot } from '../config/index.mjs'
-import { readToolsCatalog, readComponentsCatalog, writeToolsCatalog, writeComponentsCatalog } from '../catalog/store.mjs'
+import { readToolsCatalog, readComponentsCatalog, writeToolsCatalog, writeComponentsCatalog, readLastApply } from '../catalog/store.mjs'
 import { collectStats, listSessionLogs, deepestStringContaining, parseComponentListFromSystem } from '../scan/stats.mjs'
 import { iterateLogEvents } from '../scan/zstd.mjs'
 
@@ -132,7 +132,7 @@ export function draftEntries({ selected, toolDefs = [], componentDefs = [] }) {
         category: '卡片组件',
         tags: [],
         when: clip(c.description || ('卡片组件 ' + name), 120),
-        schema: clip(c.schema || '', 2000),
+        schema: c.schema || '',
         example: '',
         queryable: true,
       })
@@ -225,6 +225,17 @@ const REMIND = '注意：低频不一定是真低频——刚安装的插件工�
 
 const CACHE_NOTE = '缓存提示：添加/删除名单条目会改变发给上游的 tools 数组（或 system 里的组件段），会让前缀缓存基本整份失效一次（重算一次的开销通常大于省下的）；建议每周或每月定时调用 capability_update 检查一次，不要频繁调用修改名单。'
 
+// scan 开头的一行健康提示：组件隐藏开着但最近一次请求没生效（锚点没命中）时说一句
+function scanHealthNote(cfg) {
+  if (!(cfg.components && cfg.components.hide)) return ''
+  const la = readLastApply(cfg)
+  if (!la) return '组件隐藏：config 里 components.hide=true，但还没有生效记录（last-apply.json 没写过）。'
+  if (la.hideComponents && la.componentsHidden === false) {
+    return '⚠ 组件隐藏上次没生效：最近一次请求（' + new Date(la.t).toISOString() + '，sid=' + (la.sid || '?') + '）没找到 genui:cards 段（startAnchor/endAnchor 不匹配），卡片组件说明书仍在发给上游。请检查 config.components 的锚点（可写成候选数组），或看 proxy.log 的 anchor-not-found 行（debugLog=true 时才记诊断）。'
+  }
+  return ''
+}
+
 function fmtLow(list, label) {
   if (!list.length) return '  ' + label + '：无候选'
   const lines = ['  ' + label + '：']
@@ -304,7 +315,9 @@ export function runListTool({ cfg, kind, args = {} }) {
     const inList = kind === 'update'
       ? listInUse({ stats, listTools: toolsCatalog, listComponents: compsCatalog, ratio })
       : null
-    return scanText({ kind, sid, days, stats, low, inList })
+    const note = scanHealthNote(cfg)
+    const text = scanText({ kind, sid, days, stats, low, inList })
+    return note ? note + '\n' + text : text
   }
 
   if (mode === 'draft') {
