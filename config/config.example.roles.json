@@ -18,12 +18,12 @@
   // 想让 "tech" / "test" 这类 role 键生效，必须填这一行（指向本机的鱼类绑定文件）
   "fishesFile": "E:/rpg/dsh/dafeiyu/_classes/fishes.json",
   "sessions": {
-    // 1) 按 role：技术鱼不隐藏 web_search / ctx_thin，另外多隐藏一个工具
+    // 1) 按 role：研发会话不隐藏 web_search / ctx_thin，另外多隐藏一个工具
     "tech": {
       "toolsExclude": ["web_search", "ctx_thin"],
       "toolsInclude": ["some_tool_name"]
     },
-    // 2) 按 role：测试鱼不隐藏工具、不隐藏组件、也不插入口提示
+    // 2) 按 role：测试会话不隐藏工具、不隐藏组件、也不插入口提示
     "test": {
       "tools": { "hide": false },
       "components": { "hide": false },
