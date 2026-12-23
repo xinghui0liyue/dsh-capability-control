@@ -46,7 +46,16 @@ export function create({ config = {} } = {}) {
         const sys = body.system
         const kind = Array.isArray(sys) ? 'array(' + sys.length + ')' : typeof sys
         const texts = Array.isArray(sys) ? sys.map((b) => (b && typeof b.text === 'string') ? b.text : '').join('\n') : (typeof sys === 'string' ? sys : '')
-        log('[capability-control] components anchor-not-found sys=' + kind + ' start=' + texts.includes(String(cfg.components.startAnchor || '')) + ' end=' + texts.includes(String(cfg.components.endAnchor || '')) + ' hasTask=' + texts.includes('任务说明') + ' len=' + texts.length + ' head=' + JSON.stringify(texts.slice(0, 60)))
+        const msgs = Array.isArray(body.messages) ? body.messages : []
+        const roles = {}
+        let taskInMsgs = false
+        for (const m of msgs) {
+          roles[(m && m.role) || '?'] = (roles[(m && m.role) || '?'] || 0) + 1
+          const c = m && m.content
+          if (typeof c === 'string') { if (c.includes('任务说明')) taskInMsgs = true }
+          else if (Array.isArray(c)) { for (const b of c) { if (b && typeof b.text === 'string' && b.text.includes('任务说明')) taskInMsgs = true } }
+        }
+        log('[capability-control] components anchor-not-found sys=' + kind + ' start=' + texts.includes(String(cfg.components.startAnchor || '')) + ' end=' + texts.includes(String(cfg.components.endAnchor || '')) + ' hasTask=' + texts.includes('任务说明') + ' len=' + texts.length + ' msgs=' + msgs.length + ' roles=' + JSON.stringify(roles) + ' taskInMsgs=' + taskInMsgs + ' head=' + JSON.stringify(texts.slice(0, 60)))
       }
       if (!changed) return {}
       return { changed: true, meta: { ccRemovedTools: rt.removed, ccSkippedTools: rt.skipped || [], ccComponentsHidden: rc.changed, ccEntryHint: hintAdded } }
