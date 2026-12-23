@@ -7,6 +7,7 @@
   "componentsFile": "components.catalog.json", // 组件目录
   "queryMaxChars": 6000,                    // find_capability 一次返回的字符预算
   "lowFreqRatio": 100,                      // 低频阈值：步数 / 调用次数 > 100（占比 <1%；0 次也算低频）
+  "entryHint": true,                        // true = 有隐藏项时在请求 system 开头插【隐藏能力提示】（含已隐藏类别）；false = 不插
   "sessionsRoot": "",                       // 会话日志根目录；空 = $DSH_HOME\sessions
   "components": {
     "hide": false,                          // true = 从 system 里删掉 genui:cards 段（卡片组件说明书），换成下面的提示

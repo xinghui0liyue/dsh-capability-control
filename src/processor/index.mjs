@@ -6,9 +6,10 @@
 //     "config": { "configPath": "E:/rpg/dsh/dsh-home/capability-control/config.json" } } ] }
 // 每轮请求：① 工具模块按目录里 disable:true 的名字从 tools 数组删项；② 组件模块（config.components.hide）删 system 的 genui 段。
 import { loadConfig } from '../config/index.mjs'
-import { readToolsCatalog } from '../catalog/store.mjs'
+import { readToolsCatalog, readComponentsCatalog } from '../catalog/store.mjs'
 import { rewriteTools } from '../tools/rewrite.mjs'
 import { rewriteComponents } from '../components/rewrite.mjs'
+import { buildEntryHint, insertEntryHint } from '../hint/index.mjs'
 
 export function create({ config = {} } = {}) {
   const configPath = (config && config.configPath) || process.env.DSH_CAPABILITY_CONTROL_CONFIG || ''
@@ -22,13 +23,17 @@ export function create({ config = {} } = {}) {
       if (!body || isCompact) return {}
       const cfg = readCfg()
       if (!cfg || cfg.enabled === false) return {}
-      let changed = false
-      const rt = rewriteTools(body, readToolsCatalog(cfg))
-      if (rt.changed) changed = true
+      const toolsCatalog = readToolsCatalog(cfg)
+      const rt = rewriteTools(body, toolsCatalog)
       const rc = rewriteComponents(body, cfg)
-      if (rc.changed) changed = true
+      let hintAdded = false
+      if (cfg.entryHint !== false) {
+        const hint = buildEntryHint(toolsCatalog, readComponentsCatalog(cfg), cfg)
+        if (hint) hintAdded = insertEntryHint(body, hint).changed
+      }
+      const changed = rt.changed || rc.changed || hintAdded
       if (!changed) return {}
-      return { changed: true, meta: { ccRemovedTools: rt.removed, ccComponentsHidden: rc.changed } }
+      return { changed: true, meta: { ccRemovedTools: rt.removed, ccComponentsHidden: rc.changed, ccEntryHint: hintAdded } }
     },
   }
 }

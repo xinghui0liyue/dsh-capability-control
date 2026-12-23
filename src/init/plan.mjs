@@ -64,7 +64,7 @@ export function summarizeParams(parameters) {
 }
 
 // 清单维护工具自身：扫描时永远不列为候选（它们没必要移出名单）
-export const MAINTAIN_TOOLS = ['capability_init', 'capability_update']
+export const MAINTAIN_TOOLS = ['capability_init', 'capability_update', 'find_capability']
 
 // 低频候选：步数/调用次数 > ratio（0 次算低频）
 export function lowFrequency({ stats, knownTools = [], knownComponents = [], ratio = 100, alreadyTool = new Set(), alreadyComponent = new Set() }) {

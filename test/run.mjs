@@ -12,6 +12,7 @@ import { rewriteComponents } from '../src/components/rewrite.mjs'
 import { collectStats, parseComponentListFromSystem } from '../src/scan/stats.mjs'
 import { lowFrequency, listInUse, draftEntries, applyEntries, summarizeParams, parseNameList, parseEntriesArg, runListTool } from '../src/init/plan.mjs'
 import { create as createProcessor } from '../src/processor/index.mjs'
+import { buildEntryHint, insertEntryHint } from '../src/hint/index.mjs'
 
 let pass = 0
 let fail = 0
@@ -138,7 +139,7 @@ test('parseComponentListFromSystem: 从 genui 段抽组件', () => {
 test('lowFrequency: 步数/次数 > 100 与 0 次算低频；已在清单的跳过', () => {
   const stats = { steps: 300, calls: { a: 1, b: 200 }, components: { c1: 1, c2: 500 } }
   const low = lowFrequency({
-    stats, knownTools: [{ name: 'a' }, { name: 'b' }, { name: 'c' }, { name: 'capability_init' }, { name: 'capability_update' }], knownComponents: [{ name: 'c1' }, { name: 'c2' }],
+    stats, knownTools: [{ name: 'a' }, { name: 'b' }, { name: 'c' }, { name: 'capability_init' }, { name: 'capability_update' }, { name: 'find_capability' }], knownComponents: [{ name: 'c1' }, { name: 'c2' }],
     ratio: 100, alreadyTool: new Set(), alreadyComponent: new Set(),
   })
   const tn = low.tools.map((x) => x.name).sort().join()
@@ -204,12 +205,32 @@ test('processor onRequest: 工具删项 + 组件段隐藏', async () => {
   const r = await p.onRequest({ sid: 's', isCompact: false, body })
   if (!r.changed) throw new Error('应 changed')
   if (body.tools.length !== 1 || body.tools[0].name !== 'pwsh') throw new Error('tools 没删对')
-  if (body.system !== 'a H c') throw new Error('system=' + body.system)
+  if (!body.system.endsWith('a H c') || !body.system.includes('【隐藏能力提示】')) throw new Error('system=' + body.system)
   // 关闭开关后不改
   fs.writeFileSync(cfgPath, JSON.stringify({ enabled: false, catalogDir: dir, components: { hide: true, startAnchor: 'S', endAnchor: 'E', hint: 'H' } }), 'utf8')
   const body2 = { system: 'a S b E c', tools: [{ name: 'capability_init' }] }
   const r2 = await p.onRequest({ sid: 's', isCompact: false, body: body2 })
   if (r2.changed) throw new Error('enabled=false 不该改')
+})
+
+test('entry hint: 类别汇总 + 插入 system（string/array）+ 去重', () => {
+  const tools = [
+    { name: 't1', disable: true, category: '桌面' }, { name: 't2', disable: true, category: '桌面' },
+    { name: 't3', disable: true }, { name: 't4', disable: false, category: '常用' },
+  ]
+  const comps = [{ name: 'CardA', category: '图表' }]
+  const h = buildEntryHint(tools, comps, { components: { hide: true } })
+  if (!h.includes('桌面') || !h.includes('未分类') || !h.includes('图表') || h.includes('常用')) throw new Error('hint 类别不对: ' + h)
+  if (h.includes('桌面、桌面')) throw new Error('类别没去重: ' + h)
+  if (buildEntryHint([{ name: 'x', disable: false }], [], { components: { hide: true } })) throw new Error('无隐藏项不该有 hint')
+  if (buildEntryHint([], comps, { components: { hide: false } })) throw new Error('组件 hide=false 不该列组件类别')
+  const b1 = { system: 'SYS' }
+  if (!insertEntryHint(b1, h).changed || !b1.system.startsWith('【隐藏能力提示】') || !b1.system.endsWith('SYS')) throw new Error('string 插入不对')
+  if (insertEntryHint(b1, h).changed) throw new Error('重复插入应跳过')
+  const b2 = { system: [{ type: 'text', text: 'SYS' }] }
+  if (!insertEntryHint(b2, h).changed || !b2.system[0].text.startsWith('【隐藏能力提示】') || !b2.system[0].text.endsWith('SYS')) throw new Error('array 插入不对')
+  const b3 = {}
+  if (!insertEntryHint(b3, h).changed || b3.system !== h) throw new Error('无 system 时应新建')
 })
 
 test('runListTool: scan 返回候选与提醒文字；draft/apply 走通', () => {

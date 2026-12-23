@@ -10,6 +10,7 @@ export const DEFAULTS = {
   componentsFile: 'components.catalog.json',
   queryMaxChars: 6000,                  // find_capability 一次返回的字符预算
   lowFreqRatio: 100,                    // 低频阈值：步数 / 调用次数 > 100（占比 <1%，0 次也算）
+  entryHint: true,                      // true = 在请求 system 开头插【隐藏能力提示】（有隐藏项时）
   sessionsRoot: '',                     // 空 = $DSH_HOME/sessions
   components: {
     hide: false,                        // true = 从 system 里删掉 genui:cards 段（卡片组件说明书）

@@ -18,7 +18,8 @@
 - **工具隐藏**：`disable: true` 的工具名会在处理器里从请求体 `tools` 数组删项。运行层（DSH 的工具注册表）里工具还在，所以模型按名字仍然可以调用——**隐藏 ≠ 禁用**（省下 schema 占的上下文，不丢能力）。
 - **组件隐藏**：配置 `components.hide: true` 时，从 `system` 里把 `genui:cards` 段（卡片组件说明书，约 5.8 万字）按起止锚点切掉，换成一行提示。隐藏后模型不知道组件 schema，就不会画卡片；查询到 schema 后照着输出即可（组件没有注册表校验）。
 - **查询**：常驻工具 `find_capability` 按类型 / 类别 / 标签 / 关键词查目录，**一层返回**（名字 + 自定义描述 + 参数要点；组件带 schema 与示例），总长度受 `queryMaxChars` 预算限制。目录里 `queryable: false` 的条目查询时不展示。
-- **清单维护**：`capability_init`（初始化）/ `capability_update`（增量，默认最近 7 天）逐帧扫会话 zstd 日志，统计工具调用次数、组件使用次数与总步数，把**低频**（步数/调用次数 > 100；0 次也算）列给用户确认，再整理字段、写入清单。两个清单维护工具自身（`capability_init` / `capability_update`）永远不列为候选；`capability_update` 的 scan 把「名单外低频候选」和「名单内条目（已 disable，窗口内有调用的才列，0 次不列）」分两块展示。
+- **清单维护**：`capability_init`（初始化）/ `capability_update`（增量，默认最近 7 天）逐帧扫会话 zstd 日志，统计工具调用次数、组件使用次数与总步数，把**低频**（步数/调用次数 > 100；0 次也算）列给用户确认，再整理字段、写入清单。维护/查询工具（`capability_init` / `capability_update` / `find_capability`）永远不列为候选；`capability_update` 的 scan 把「名单外低频候选」和「名单内条目（已 disable，窗口内有调用的才列，0 次不列）」分两块展示。
+- **入口提示**：目录里有隐藏项时，处理器在请求 `system` 开头插一条 `【隐藏能力提示】`：说明本机有工具/组件已隐藏（隐藏 ≠ 禁用）、优先用当前已展示的、没有合适的时先调 `find_capability` 按类别/标签/关键词查询，并列出已隐藏的类别（工具类别来自 disable 条目；组件类别在 `components.hide: true` 时列出）。文本随隐藏名单变——名单变时 `tools`/`system` 本来就要变，不会额外扩大缓存失效范围。配置 `entryHint: false` 可关。
 
 ## 安装
 
@@ -66,6 +67,7 @@
 | `toolsFile` / `componentsFile` | `tools.catalog.json` / `components.catalog.json` | 目录文件名 |
 | `queryMaxChars` | `6000` | `find_capability` 一次返回的字符预算 |
 | `lowFreqRatio` | `100` | 低频阈值：步数 / 调用次数 > 该值 |
+| `entryHint` | `true` | true = 有隐藏项时在请求 `system` 开头插【隐藏能力提示】；false = 不插 |
 | `sessionsRoot` | `""` | 会话日志根目录；空 = `$DSH_HOME\sessions` |
 | `components.hide` | `false` | true = 从 system 删掉 `genui:cards` 段 |
 | `components.startAnchor` / `endAnchor` | 见 example | 删段的起止锚点（DSH 升级后文本变了要重新核对） |
@@ -76,7 +78,7 @@
 - 处理器只在 Anthropic Messages 形状的请求上生效（网关层约束）。
 - 组件隐藏是整段 `genui:cards`（不做「只隐藏其中几个组件」）；锚点是本机 DSH 文本，升级后需要核对。
 - 不做「不可调用」的运行层守卫：不想给的条目用 `queryable: false`（查询不展示）。
-- 未做 v2：使用统计落盘、与 dsh-memory-index 条目表联动自动注入。
+- 使用统计落盘不在本插件做：后续由 dsh-memory-index 的每周扫描统计查询/调用次数并落盘，再视情况决定是否进 memory-index 条目表。
 - `capability_init/update` 的扫日志是同步逐帧解压，日志很多时一次要几秒。
 
 ## 开发与测试
