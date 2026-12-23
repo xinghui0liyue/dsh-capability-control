@@ -21,7 +21,7 @@ export function historyToolRefs(body) {
       if (!b || typeof b !== 'object') continue
       const t = refType(b.type)
       if (t !== 'tooladdition' && t !== 'toolremoval') continue
-      const n = b.toolName || b.tool_name || b.name
+      const n = b.toolName || b.tool_name || b.name || (b.tool && typeof b.tool === 'object' ? b.tool.name : '')
       if (typeof n === 'string' && n) names.add(n)
     }
   }

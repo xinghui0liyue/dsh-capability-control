@@ -65,6 +65,15 @@ test('tools rewrite: 历史 tool_addition/tool_removal 引用的工具不删', (
   const b3 = { tools: [{ name: 'capability_init' }] }
   const r3 = rewriteTools(b3, [{ name: 'capability_init', disable: true }])
   if (!r3.changed || b3.tools.length !== 0) throw new Error('无引用应照删')
+  // 线上实际格式（dsh-llm-deepseek serialize 的 wire body）：role=system 的 system update，tool:{type:'tool_reference',name}
+  const b4 = {
+    messages: [{ role: 'system', content: [{ type: 'tool_addition', tool: { type: 'tool_reference', name: 'capability_init' } }] }],
+    tools: [{ name: 'capability_init' }, { name: 'capability_update' }],
+  }
+  const r4 = rewriteTools(b4, [{ name: 'capability_init', disable: true }, { name: 'capability_update', disable: true }])
+  if (r4.removed.join() !== 'capability_update') throw new Error('wire 格式应只删未引用的: ' + r4.removed)
+  if (r4.skipped.join() !== 'capability_init') throw new Error('wire 格式 skipped=' + r4.skipped)
+  if (!b4.tools.some((t) => t.name === 'capability_init')) throw new Error('wire 格式被引用的 capability_init 应保留')
 })
 
 test('tools query: category/tag/query 过滤 + queryable:false 不展示', () => {
