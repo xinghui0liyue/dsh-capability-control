@@ -35,6 +35,9 @@ export function create({ config = {} } = {}) {
       if (rt.skipped && rt.skipped.length && typeof log === 'function') {
         log('[capability-control] skipped (history ref): ' + rt.skipped.join(','))
       }
+      if (changed && typeof log === 'function') {
+        log('[capability-control] applied removed=' + ((rt.removed && rt.removed.length) || 0) + ' components=' + !!rc.changed + ' hint=' + hintAdded)
+      }
       if (!changed) return {}
       return { changed: true, meta: { ccRemovedTools: rt.removed, ccSkippedTools: rt.skipped || [], ccComponentsHidden: rc.changed, ccEntryHint: hintAdded } }
     },
