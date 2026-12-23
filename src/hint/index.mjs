@@ -2,14 +2,16 @@
 // 文本随隐藏名单变（名单变 → tools/system 本来就变，不会额外扩大缓存失效范围）。
 export const HINT_MARK = '【隐藏能力提示】'
 
-function categories(list) {
+function categories(list, skip = new Set()) {
   return Array.from(new Set((Array.isArray(list) ? list : [])
-    .filter((e) => e && e.disable === true)
+    .filter((e) => e && e.disable === true && !skip.has(String(e.name || '')))
     .map((e) => String(e.category || '').trim() || '未分类')))
 }
 
-export function buildEntryHint(toolsCatalog, componentsCatalog, cfg) {
-  const toolCats = categories(toolsCatalog)
+// skipped：因历史引用被保留（实际没隐藏）的工具名——它们的类别不能算「已隐藏」。
+export function buildEntryHint(toolsCatalog, componentsCatalog, cfg, skipped = []) {
+  const skip = new Set(Array.isArray(skipped) ? skipped.map(String) : [])
+  const toolCats = categories(toolsCatalog, skip)
   const hideComponents = !!(cfg && cfg.components && cfg.components.hide)
   const compCats = hideComponents
     ? Array.from(new Set((Array.isArray(componentsCatalog) ? componentsCatalog : [])

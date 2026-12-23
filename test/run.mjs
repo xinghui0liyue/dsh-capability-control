@@ -48,6 +48,25 @@ test('tools rewrite: 无 disable 项不改', () => {
   if (r.changed) throw new Error('不该改')
 })
 
+test('tools rewrite: 历史 tool_addition/tool_removal 引用的工具不删', () => {
+  const mk = (type, field) => ({
+    messages: [{ role: 'developer', content: [{ type, [field]: 'capability_init' }] }],
+    tools: [{ name: 'capability_init' }, { name: 'capability_update' }],
+  })
+  const body = mk('tool_addition', 'toolName')
+  const r = rewriteTools(body, [{ name: 'capability_init', disable: true }, { name: 'capability_update', disable: true }])
+  if (r.removed.join() !== 'capability_update') throw new Error('应只删未引用的: ' + r.removed)
+  if (r.skipped.join() !== 'capability_init') throw new Error('skipped=' + r.skipped)
+  if (body.tools.some((t) => t.name === 'capability_update')) throw new Error('capability_update 应删掉')
+  if (!body.tools.some((t) => t.name === 'capability_init')) throw new Error('被引用的 capability_init 应保留')
+  const b2 = mk('tool-removal', 'tool_name')
+  const r2 = rewriteTools(b2, [{ name: 'capability_init', disable: true }])
+  if (r2.changed || b2.tools.length !== 2) throw new Error('tool_removal 引用也要保留')
+  const b3 = { tools: [{ name: 'capability_init' }] }
+  const r3 = rewriteTools(b3, [{ name: 'capability_init', disable: true }])
+  if (!r3.changed || b3.tools.length !== 0) throw new Error('无引用应照删')
+})
+
 test('tools query: category/tag/query 过滤 + queryable:false 不展示', () => {
   const list = [
     { name: 'capability_init', category: '清单维护', tags: ['初始化'], when: '初始化隐藏清单', params: 'mode', queryable: true },
@@ -231,6 +250,14 @@ test('entry hint: 类别汇总 + 插入 system（string/array）+ 去重', () =>
   if (!insertEntryHint(b2, h).changed || !b2.system[0].text.startsWith('【隐藏能力提示】') || !b2.system[0].text.endsWith('SYS')) throw new Error('array 插入不对')
   const b3 = {}
   if (!insertEntryHint(b3, h).changed || b3.system !== h) throw new Error('无 system 时应新建')
+})
+
+test('entry hint: 被历史引用保留的工具不列为隐藏', () => {
+  const tools = [{ name: 't1', disable: true, category: '桌面' }, { name: 't2', disable: true, category: '清单维护' }]
+  const h = buildEntryHint(tools, [], { components: { hide: false } }, ['t1'])
+  if (h.includes('桌面')) throw new Error('跳过项类别不该出现: ' + h)
+  if (!h.includes('清单维护')) throw new Error('其余隐藏类别还在: ' + h)
+  if (buildEntryHint(tools, [], { components: { hide: false } }, ['t1', 't2'])) throw new Error('全被跳过时不该有 hint')
 })
 
 test('runListTool: scan 返回候选与提醒文字；draft/apply 走通', () => {

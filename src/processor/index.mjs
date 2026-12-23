@@ -19,7 +19,7 @@ export function create({ config = {} } = {}) {
   }
 
   return {
-    async onRequest({ sid, isCompact, body }) {
+    async onRequest({ sid, isCompact, body, log }) {
       if (!body || isCompact) return {}
       const cfg = readCfg()
       if (!cfg || cfg.enabled === false) return {}
@@ -28,12 +28,15 @@ export function create({ config = {} } = {}) {
       const rc = rewriteComponents(body, cfg)
       let hintAdded = false
       if (cfg.entryHint !== false) {
-        const hint = buildEntryHint(toolsCatalog, readComponentsCatalog(cfg), cfg)
+        const hint = buildEntryHint(toolsCatalog, readComponentsCatalog(cfg), cfg, rt.skipped || [])
         if (hint) hintAdded = insertEntryHint(body, hint).changed
       }
       const changed = rt.changed || rc.changed || hintAdded
+      if (rt.skipped && rt.skipped.length && typeof log === 'function') {
+        log('[capability-control] skipped (history ref): ' + rt.skipped.join(','))
+      }
       if (!changed) return {}
-      return { changed: true, meta: { ccRemovedTools: rt.removed, ccComponentsHidden: rc.changed, ccEntryHint: hintAdded } }
+      return { changed: true, meta: { ccRemovedTools: rt.removed, ccSkippedTools: rt.skipped || [], ccComponentsHidden: rc.changed, ccEntryHint: hintAdded } }
     },
   }
 }

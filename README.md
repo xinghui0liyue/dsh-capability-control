@@ -16,6 +16,7 @@
   - `tools.catalog.json`：工具条目 `{ name, disable, category, tags, when, params, queryable }`
   - `components.catalog.json`：组件条目 `{ name, disable, category, tags, when, schema, example, queryable }`
 - **工具隐藏**：`disable: true` 的工具名会在处理器里从请求体 `tools` 数组删项。运行层（DSH 的工具注册表）里工具还在，所以模型按名字仍然可以调用——**隐藏 ≠ 禁用**（省下 schema 占的上下文，不丢能力）。
+- **历史引用保护**：如果请求历史里有 `tool_addition` / `tool_removal` 块引用了某个 disable 工具（DSH 在工具清单变动时写进 `developer` 消息的持久历史），这一轮不删它——删了上游会以 `tool_addition references unknown tool` 返回 400（2026-12-23 踩过）。被保留（实际未隐藏）的工具不计入【隐藏能力提示】的类别，跳过名单记在网关日志的 `skipped (history ref)` 行。
 - **组件隐藏**：配置 `components.hide: true` 时，从 `system` 里把 `genui:cards` 段（卡片组件说明书，约 5.8 万字）按起止锚点切掉，换成一行提示。隐藏后模型不知道组件 schema，就不会画卡片；查询到 schema 后照着输出即可（组件没有注册表校验）。
 - **查询**：常驻工具 `find_capability` 按类型 / 类别 / 标签 / 关键词查目录，**一层返回**（名字 + 自定义描述 + 参数要点；组件带 schema 与示例），总长度受 `queryMaxChars` 预算限制。目录里 `queryable: false` 的条目查询时不展示。
 - **清单维护**：`capability_init`（初始化）/ `capability_update`（增量，默认最近 7 天）逐帧扫会话 zstd 日志，统计工具调用次数、组件使用次数与总步数，把**低频**（步数/调用次数 > 100；0 次也算）列给用户确认，再整理字段、写入清单。维护/查询工具（`capability_init` / `capability_update` / `find_capability`）永远不列为候选；`capability_update` 的 scan 把「名单外低频候选」和「名单内条目（已 disable，窗口内有调用的才列，0 次不列）」分两块展示。
