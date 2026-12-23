@@ -7,7 +7,7 @@
       "disable": true,
       "category": "清单维护",
       "tags": ["初始化", "隐藏清单", "低频"],
-      "when": "初始化隐藏清单时用：逐帧扫会话日志统计工具调用次数/组件使用次数/步数，把低频候选（平均 100 步也调用不到一次）给用户确认，再把选中的条目写入清单。",
+      "when": "初始化隐藏清单时用：逐帧扫会话日志统计工具调用次数/组件使用次数/步数，把低频候选（平均 100 步也调用不到一次）给用户确认，再把选中的条目写入清单。步骤：1) mode 省略=scan 拿候选（注明低频不一定是真低频、隐藏不等于禁用）；2) 展示给用户确认；3) mode=draft + selected 拿整理好的字段；4) mode=apply + entries 写入清单（下一轮起生效，改回 disable:false 可恢复，名单变动会让前缀缓存失效一次）。",
       "params": "mode: scan(默认) | draft | apply; sid?: 只统计该会话（默认全部会话）; selected?: draft/apply 的名字列表（JSON 数组或逗号分隔）; entries?: apply 的条目 JSON 字符串",
       "queryable": true
     },
@@ -16,7 +16,7 @@
       "disable": true,
       "category": "清单维护",
       "tags": ["增量", "隐藏清单", "低频"],
-      "when": "增量更新隐藏清单时用：只统计最近 days 天（默认 7）的会话日志，找新的低频工具/组件候选，确认后补进清单。",
+      "when": "增量更新隐藏清单时用：只统计最近 days 天（默认 7）的会话日志，找新的低频工具/组件候选，确认后补进清单；scan 分两块（名单外低频候选 / 名单内有调用的条目，用于判断移出名单）。步骤同 capability_init：scan → 展示给用户确认 → draft → apply（移出名单传 disable:false）；建议每周或每月一次，不要频繁改名单。",
       "params": "mode: scan(默认) | draft | apply; sid?; days?: 默认 7; selected?; entries?",
       "queryable": true
     }

@@ -261,7 +261,7 @@ export function scanText({ kind, sid, days, stats, low, inList = null }) {
   lines.push(REMIND)
   if (update) lines.push(CACHE_NOTE)
   if (low.tools.length || low.components.length) {
-    lines.push('下一步：把用户确认要移入清单的名字，用 mode="draft" + selected（JSON 数组或逗号分隔）再调一次，查看整理出的字段信息。')
+    lines.push('下一步：先把候选展示给用户确认（注明低频不一定是真低频、隐藏不等于禁用）；用户认可后，把要移入清单的名字用 mode="draft" + selected（JSON 数组或逗号分隔）再调一次，查看整理出的字段信息。')
   } else {
     lines.push('没有低频候选。')
   }
@@ -281,6 +281,7 @@ export function draftText(entries, kind) {
 
 export function applyText(kind, r) {
   return '[' + kind + '] apply — 已写入清单：工具 新增 ' + r.toolsAdded + ' / 更新 ' + r.toolsUpdated + '；组件 新增 ' + r.compsAdded + ' / 更新 ' + r.compsUpdated + '\n文件：' + (r.files.join('；') || '（无改动）')
+    + '\n说明：下一轮请求起生效（目录热读，不用重启）；改回 disable:false 可恢复可见（mode="apply" + entries）；名单变动会让前缀缓存基本整份失效一次，建议每周或每月检查一次，不要频繁改。'
 }
 
 export function runListTool({ cfg, kind, args = {} }) {
