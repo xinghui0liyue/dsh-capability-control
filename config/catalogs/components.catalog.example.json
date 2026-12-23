@@ -1,5 +1,18 @@
 {
   // 复制到 $DSH_HOME\capability-control\components.catalog.json 使用（组件目录：每条一个卡片组件）
   // 字段：name（组件名，如 TinyHuichartsLine）、disable、category、tags、when、schema、example、queryable
-  "components": []
+  // 下面是一条范例（真实组件 TinyCard）：disable:true 表示已在目录里标记为隐藏（查询时名称后带「（隐藏）」）；
+  // 组件隐藏是整段删 genui:cards（config.components.hide=true 才生效），不按条目删。不想用范例就删掉这条。
+  "components": [
+    {
+      "name": "TinyCard",
+      "disable": true,
+      "category": "卡片组件",
+      "tags": ["卡片", "容器", "TinyCard"],
+      "when": "要给内容套一张卡片（标题 + 正文/图片/视频）时用。组件说明被隐藏后，要画卡片先调 find_capability(type=\"components\", query=\"卡片\") 查 schema 与写法，再输出 schemaJson 代码块。",
+      "schema": "props: title（卡片标题，字号比正文略大、比 h3 小）；type（text | image | video | logo，默认 text）；src（图片或视频地址）；auto-width（宽度自动撑开，设置后不再固定宽度）。children 为卡片内内容。",
+      "example": "{\"componentName\":\"TinyCard\",\"props\":{\"title\":\"示例卡片\",\"type\":\"text\"},\"children\":[{\"componentName\":\"p\",\"children\":\"卡片内容\"}]}",
+      "queryable": true
+    }
+  ]
 }
