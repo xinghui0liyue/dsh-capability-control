@@ -1,7 +1,7 @@
 // 能力目录读写：tools.catalog.json / components.catalog.json（UTF-8 无 BOM；热读）。
 import fs from 'node:fs'
 import path from 'node:path'
-import { defaultCatalogDir } from '../config/index.mjs'
+import { defaultCatalogDir, stripJsonComments } from '../config/index.mjs'
 
 export function toolsCatalogPath(cfg) {
   return path.join(defaultCatalogDir(cfg), cfg.toolsFile || 'tools.catalog.json')
@@ -13,7 +13,7 @@ export function componentsCatalogPath(cfg) {
 
 function readList(file, key) {
   try {
-    const j = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+    const j = JSON.parse(stripJsonComments(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')))
     if (Array.isArray(j)) return j
     if (j && Array.isArray(j[key])) return j[key]
     return []
