@@ -88,6 +88,20 @@
 - 会话 sid 全名（`session-xxxx…`）：精确匹配，优先。
 - 鱼类 role 名：`subject` / `tech` / `core` / `search` / `test`。**要用 role 名必须先配 `fishesFile`**（如 `E:/rpg/dsh/dafeiyu/_classes/fishes.json`，插件读其中 `fishes.<role>.session` 解析成当前会话 sid）；`fishesFile` 默认为空 = 不启用按 role 匹配，只认 sid。用 role 名的好处是鱼换代会自动跟到新会话。
 
+`fishes.json` 的形状见 `config\fishes.example.json`：顶层 `fishes` 对象，每个 role 一个键，里面的 `session` 就是那个 role 当前会话的 sid，例如：
+
+```json
+{
+  "fishes": {
+    "subject": { "name": "主管一切全能鱼", "session": "session-00c9239d-…" },
+    "tech":    { "name": "功能开发技术鱼", "session": "session-24c1fbf0-…" },
+    "test":    { "name": "环境维护测试鱼", "session": "session-f419f986-…" }
+  }
+}
+```
+
+这个文件由鱼类系统（`_classes\fishes.json`）维护，插件只读不改；换代会自动改里面的 `session`。
+
 每个会话可写的字段（都可选，不写就沿用全局）：
 
 | 字段 | 作用 |

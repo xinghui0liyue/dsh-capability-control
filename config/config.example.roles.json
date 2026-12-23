@@ -5,6 +5,7 @@
 // 匹配顺序：先按会话 sid 全名精确匹配 sessions[sid]；没命中再按 role 名匹配——
 //   role 名（subject / tech / core / search / test）通过 fishesFile 里的 fishes.<role>.session 解析成当前会话 id，
 //   鱼换代会自动跟到新会话。fishesFile 留空（默认）= 不启用按 role 匹配，只认 sid。
+//   fishes.json 的形状（顶层 fishes.<role>.session）见同目录的 fishes.example.json。
 //
 // 每个会话可写的字段（都可选）：
 //   "enabled": false                 这个会话完全不改请求（不删工具、不删组件、不插入口提示）

@@ -1,0 +1,24 @@
+{
+  "fishes": {
+    "subject": {
+      "name": "主管一切全能鱼",
+      "session": "session-00c9239d-fe93-41ed-892e-a15e47d5d234"
+    },
+    "core": {
+      "name": "掌控一切核心鱼",
+      "session": "session-83a575dc-51de-4c9e-95bf-9b077df030fe"
+    },
+    "tech": {
+      "name": "功能开发技术鱼",
+      "session": "session-24c1fbf0-4823-42d8-b71e-cafef8c2b5a6"
+    },
+    "search": {
+      "name": "省吃俭用检索鱼",
+      "session": "session-2775aa94-3fb2-418d-bd22-79429668d6ee"
+    },
+    "test": {
+      "name": "环境维护测试鱼",
+      "session": "session-f419f986-b1b2-4da1-b5a9-f6b23e33fc98"
+    }
+  }
+}
