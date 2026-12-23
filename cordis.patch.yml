@@ -1,0 +1,3 @@
+- insert:
+    - id: capability-control
+      name: dsh-capability-control

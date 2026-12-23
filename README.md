@@ -1,2 +1,73 @@
 # dsh-capability-control
-Hide rarely-used tools and UI components from each request; look up and inject their docs on demand.
+
+把不常用的工具和卡片组件从每轮请求里隐藏，需要时按需查询、再把说明书注入上下文。只做「请求改写」，作为 [dsh-request-gateway](https://github.com/xinghui0liyue/dsh-request-gateway) 的处理器（`hooks.processors`）运行，不自带代理。
+
+## 怎么工作
+
+- **目录**（`$DSH_HOME\capability-control\`）：
+  - `tools.catalog.json`：工具条目 `{ name, disable, category, tags, when, params, queryable }`
+  - `components.catalog.json`：组件条目 `{ name, disable, category, tags, when, schema, example, queryable }`
+- **工具隐藏**：`disable: true` 的工具名会在处理器里从请求体 `tools` 数组删项。运行层（DSH 的工具注册表）里工具还在，所以模型按名字仍然可以调用——**隐藏 ≠ 禁用**（省下 schema 占的上下文，不丢能力）。
+- **组件隐藏**：配置 `components.hide: true` 时，从 `system` 里把 `genui:cards` 段（卡片组件说明书，约 5.8 万字）按起止锚点切掉，换成一行提示。隐藏后模型不知道组件 schema，就不会画卡片；查询到 schema 后照着输出即可（组件没有注册表校验）。
+- **查询**：常驻工具 `find_capability` 按类型 / 类别 / 标签 / 关键词查目录，**一层返回**（名字 + 自定义描述 + 参数要点；组件带 schema 与示例），总长度受 `queryMaxChars` 预算限制。目录里 `queryable: false` 的条目查询时不展示。
+- **清单维护**：`capability_init`（初始化）/ `capability_update`（增量，默认最近 7 天）逐帧扫会话 zstd 日志，统计工具调用次数、组件使用次数与总步数，把**低频**（步数/调用次数 > 100；0 次也算）列给用户确认，再整理字段、写入清单。
+
+## 安装
+
+1. 装进 DSH profile（同其它本地插件）：
+   - `profiles\desktop\package.json` 的 `dependencies` 加 `"dsh-capability-control": "link:../../../publish/dsh-capability-control"`（或装包名），`dsh.profile.bundles` 加 `dsh-capability-control`；`node_modules\dsh-capability-control` 建 junction（装包则自动）。
+2. 准备数据目录 `$DSH_HOME\capability-control\`（也可用配置 `catalogDir` 改）：
+   - 复制 `config\config.example.json` → `config.json`
+   - 复制 `config\catalogs\tools.catalog.example.json` → `tools.catalog.json`（里面有 `capability_init` / `capability_update` 两条 `disable: true`：**装完这两个工具不出现在模型的 tools 清单里**，要先用 `find_capability` 查到再调）
+   - 复制 `config\catalogs\components.catalog.example.json` → `components.catalog.json`
+3. 在网关配置 `$DSH_HOME\request-gateway\config.json` 的 `hooks.processors` 里加一项：
+
+   ```json
+   {
+     "id": "capability-control",
+     "module": "E:/rpg/dsh/publish/dsh-capability-control/src/processor/index.mjs",
+     "config": { "configPath": "E:/rpg/dsh/dsh-home/capability-control/config.json" }
+   }
+   ```
+
+4. 重启 DSH（装插件与改网关 processors 都要重启；之后改目录/配置热读，下一轮生效）。
+
+## 使用流程（初始化清单）
+
+1. 调 `find_capability`（可加 `query: "清单"` 或 `category: "清单维护"`）→ 查到 `capability_init`。
+2. 调 `capability_init`（`mode` 省略 = `scan`）：扫全部会话日志（传 `sid` 只统计该会话），列出低频候选。
+3. 把候选展示给用户确认——**要注明**：低频不一定是真低频（刚安装的插件工具还没调用过，用一段时间后可能就不低频了）；隐藏不等于禁用。
+4. `mode: "draft"` + `selected`（名字，JSON 数组或逗号分隔）→ 返回整理好的字段（`name/disable/category/tags/when/params/schema`）给用户看，可按需改写。
+5. `mode: "apply"` + `entries`（条目 JSON 字符串，原样或改写后）→ 写入清单文件。
+
+增量用 `capability_update`，步骤一样，只统计最近 `days` 天（默认 7）。
+
+## 配置（`$DSH_HOME\capability-control\config.json`，热读）
+
+| 字段 | 默认 | 作用 |
+|---|---|---|
+| `enabled` | `true` | 总开关；false 时处理器不改请求 |
+| `catalogDir` | `""` | 目录数据所在目录；空 = `$DSH_HOME\capability-control` |
+| `toolsFile` / `componentsFile` | `tools.catalog.json` / `components.catalog.json` | 目录文件名 |
+| `queryMaxChars` | `6000` | `find_capability` 一次返回的字符预算 |
+| `lowFreqRatio` | `100` | 低频阈值：步数 / 调用次数 > 该值 |
+| `sessionsRoot` | `""` | 会话日志根目录；空 = `$DSH_HOME\sessions` |
+| `components.hide` | `false` | true = 从 system 删掉 `genui:cards` 段 |
+| `components.startAnchor` / `endAnchor` | 见 example | 删段的起止锚点（DSH 升级后文本变了要重新核对） |
+| `components.hint` | 见 example | 删掉后替换进去的一行提示 |
+
+## 已知限制 / 未做
+
+- 处理器只在 Anthropic Messages 形状的请求上生效（网关层约束）。
+- 组件隐藏是整段 `genui:cards`（不做「只隐藏其中几个组件」）；锚点是本机 DSH 文本，升级后需要核对。
+- 不做「不可调用」的运行层守卫：不想给的条目用 `queryable: false`（查询不展示）。
+- 未做 v2：使用统计落盘、与 dsh-memory-index 条目表联动自动注入。
+- `capability_init/update` 的扫日志是同步逐帧解压，日志很多时一次要几秒。
+
+## 开发与测试
+
+```powershell
+node test/run.mjs
+```
+
+目录结构：`lib\index.js` 插件入口（注册工具）；`src\config`；`src\catalog`；`src\tools`（工具目录查询 + 请求改写）；`src\components`（组件目录查询 + 请求改写）；`src\processor`（网关处理器模块）；`src\scan`（zstd 日志扫描统计）；`src\init`（清单初始化/增量核心）。

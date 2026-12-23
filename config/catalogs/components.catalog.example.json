@@ -1,0 +1,5 @@
+{
+  // 复制到 $DSH_HOME\capability-control\components.catalog.json 使用（组件目录：每条一个卡片组件）
+  // 字段：name（组件名，如 TinyHuichartsLine）、disable、category、tags、when、schema、example、queryable
+  "components": []
+}

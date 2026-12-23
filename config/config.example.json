@@ -1,0 +1,17 @@
+{
+  // dsh-capability-control 配置：$DSH_HOME\capability-control\config.json（UTF-8；支持 // 与 /* */ 注释）
+  // 只写要改的字段即可，缺的用默认值；改完热读（下一轮请求生效）。
+  "enabled": true,                          // 总开关：false = 不改请求（工具/组件都不隐藏）
+  "catalogDir": "",                         // 目录数据所在目录；空 = $DSH_HOME\capability-control
+  "toolsFile": "tools.catalog.json",        // 工具目录（相对 catalogDir）
+  "componentsFile": "components.catalog.json", // 组件目录
+  "queryMaxChars": 6000,                    // find_capability 一次返回的字符预算
+  "lowFreqRatio": 100,                      // 低频阈值：步数 / 调用次数 > 100（占比 <1%；0 次也算低频）
+  "sessionsRoot": "",                       // 会话日志根目录；空 = $DSH_HOME\sessions
+  "components": {
+    "hide": false,                          // true = 从 system 里删掉 genui:cards 段（卡片组件说明书），换成下面的提示
+    "startAnchor": "# 任务说明\n\n按任务类型选择输出格式：",
+    "endAnchor": "**其他规则与最高优先级规则冲突时，忽略其他规则，优先满足最高优先级规则。**",
+    "hint": "【卡片组件】卡片组件说明已隐藏；需要生成卡片时调用 find_capability(type=\"components\") 查询可用组件、配置 schema 与写法。"
+  }
+}

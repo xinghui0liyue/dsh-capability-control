@@ -1,0 +1,24 @@
+{
+  // 复制到 $DSH_HOME\capability-control\tools.catalog.json 使用（这是初始清单，含两个清单维护工具，disable:true →
+  // 安装后它们不会出现在模型的 tools 数组里；先用 find_capability 查到，再调用 capability_init 初始化清单）
+  "tools": [
+    {
+      "name": "capability_init",
+      "disable": true,
+      "category": "清单维护",
+      "tags": ["初始化", "隐藏清单", "低频"],
+      "when": "初始化隐藏清单时用：逐帧扫会话日志统计工具调用次数/组件使用次数/步数，把低频候选（平均 100 步也调用不到一次）给用户确认，再把选中的条目写入清单。",
+      "params": "mode: scan(默认) | draft | apply; sid?: 只统计该会话（默认全部会话）; selected?: draft/apply 的名字列表（JSON 数组或逗号分隔）; entries?: apply 的条目 JSON 字符串",
+      "queryable": true
+    },
+    {
+      "name": "capability_update",
+      "disable": true,
+      "category": "清单维护",
+      "tags": ["增量", "隐藏清单", "低频"],
+      "when": "增量更新隐藏清单时用：只统计最近 days 天（默认 7）的会话日志，找新的低频工具/组件候选，确认后补进清单。",
+      "params": "mode: scan(默认) | draft | apply; sid?; days?: 默认 7; selected?; entries?",
+      "queryable": true
+    }
+  ]
+}

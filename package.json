@@ -1,0 +1,42 @@
+{
+  "name": "dsh-capability-control",
+  "version": "0.1.0",
+  "description": "Hide rarely-used tools and UI components from model requests; look them up and inject their docs on demand. Runs as a dsh-request-gateway processor.",
+  "license": "MIT",
+  "keywords": [
+    "deepseek",
+    "dsh",
+    "dsh-plugin",
+    "context",
+    "tools",
+    "components",
+    "capability"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xinghui0liyue/dsh-capability-control.git"
+  },
+  "homepage": "https://github.com/xinghui0liyue/dsh-capability-control#readme",
+  "bugs": {
+    "url": "https://github.com/xinghui0liyue/dsh-capability-control/issues"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": [
+    "lib",
+    "src",
+    "config",
+    "cordis.patch.yml"
+  ],
+  "scripts": {
+    "test": "node test/run.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
