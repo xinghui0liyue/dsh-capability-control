@@ -2,6 +2,14 @@
 
 把不常用的工具和卡片组件从每轮请求里隐藏，需要时按需查询、再把说明书注入上下文。只做「请求改写」，作为 [dsh-request-gateway](https://github.com/xinghui0liyue/dsh-request-gateway) 的处理器（`hooks.processors`）运行，不自带代理。
 
+## 省钱的账（缓存）
+
+- 缓存命中的费用是未命中的 1/50：一个工具一直放在上下文里，50 步左右花在它上面的缓存命中费用就相当于一次该工具未命中注入的费用。
+- 用本插件把低频工具移出上下文，可以省去「还没查询注入过的低频工具」每轮缓存命中的费用；但用查询工具把某个低频工具的说明书注入上下文之后，这一步起就不再省去那个工具的费用了。
+- 如果结合 [dsh-context-replace](https://github.com/xinghui0liyue/dsh-context-replace) 的上下文替换插件：它在增量处理上下文时不扩大缓存失效范围，可以顺手把注入的低频工具清理掉（折进 base 时不写进去），于是能继续省去那份费用，直到下次再查询注入。
+- 其它上下文压缩插件如果在增量时不扩大缓存失效范围、也能顺手清理注入的低频工具，同样达到这个效果。
+- 反之，没有这种顺手清理时，隐藏工具只在「查询注入该工具之前」的步数里有收益，注入之后就没有了。
+
 ## 怎么工作
 
 - **目录**（`$DSH_HOME\capability-control\`）：
@@ -13,6 +21,8 @@
 - **清单维护**：`capability_init`（初始化）/ `capability_update`（增量，默认最近 7 天）逐帧扫会话 zstd 日志，统计工具调用次数、组件使用次数与总步数，把**低频**（步数/调用次数 > 100；0 次也算）列给用户确认，再整理字段、写入清单。两个清单维护工具自身（`capability_init` / `capability_update`）永远不列为候选；`capability_update` 的 scan 把「名单外低频候选」和「名单内条目（已 disable，窗口内有调用的才列，0 次不列）」分两块展示。
 
 ## 安装
+
+> **依赖**：本插件依赖 [dsh-request-gateway](https://github.com/xinghui0liyue/dsh-request-gateway)。请求改写由网关加载本插件的处理器（`hooks.processors`）完成，需同步安装并启用 gateway 插件才会生效；单独安装本插件不会起作用。
 
 1. 装进 DSH profile（同其它本地插件）：
    - `profiles\desktop\package.json` 的 `dependencies` 加 `"dsh-capability-control": "link:../../../publish/dsh-capability-control"`（或装包名），`dsh.profile.bundles` 加 `dsh-capability-control`；`node_modules\dsh-capability-control` 建 junction（装包则自动）。
