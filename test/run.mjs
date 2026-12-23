@@ -10,7 +10,7 @@ import { matchTools, formatTools } from '../src/tools/query.mjs'
 import { matchComponents, formatComponents } from '../src/components/query.mjs'
 import { rewriteComponents } from '../src/components/rewrite.mjs'
 import { collectStats, parseComponentListFromSystem } from '../src/scan/stats.mjs'
-import { lowFrequency, draftEntries, applyEntries, summarizeParams, parseNameList, parseEntriesArg, runListTool } from '../src/init/plan.mjs'
+import { lowFrequency, listInUse, draftEntries, applyEntries, summarizeParams, parseNameList, parseEntriesArg, runListTool } from '../src/init/plan.mjs'
 import { create as createProcessor } from '../src/processor/index.mjs'
 
 let pass = 0
@@ -138,12 +138,31 @@ test('parseComponentListFromSystem: 从 genui 段抽组件', () => {
 test('lowFrequency: 步数/次数 > 100 与 0 次算低频；已在清单的跳过', () => {
   const stats = { steps: 300, calls: { a: 1, b: 200 }, components: { c1: 1, c2: 500 } }
   const low = lowFrequency({
-    stats, knownTools: [{ name: 'a' }, { name: 'b' }, { name: 'c' }], knownComponents: [{ name: 'c1' }, { name: 'c2' }],
+    stats, knownTools: [{ name: 'a' }, { name: 'b' }, { name: 'c' }, { name: 'capability_init' }, { name: 'capability_update' }], knownComponents: [{ name: 'c1' }, { name: 'c2' }],
     ratio: 100, alreadyTool: new Set(), alreadyComponent: new Set(),
   })
   const tn = low.tools.map((x) => x.name).sort().join()
-  if (tn !== 'a,c') throw new Error('tools 候选=' + tn)
+  if (tn !== 'a,c') throw new Error('tools 候选=' + tn + '（清单维护工具不该进候选）')
   if (low.components.map((x) => x.name).join() !== 'c1') throw new Error('components 候选=' + JSON.stringify(low.components))
+})
+
+test('listInUse: 名单内只列窗口内有调用的（0 次不列），清单维护工具不算', () => {
+  const stats = { steps: 300, calls: { screen_act: 1, pwsh: 300 }, components: { TinyHuichartsLine: 2 } }
+  const r = listInUse({
+    stats, ratio: 100,
+    listTools: [
+      { name: 'screen_act', disable: true }, { name: 'qq_send_voice', disable: true },
+      { name: 'pwsh', disable: true }, { name: 'capability_init', disable: true },
+      { name: 'read', disable: false },
+    ],
+    listComponents: [{ name: 'TinyHuichartsLine', disable: true }, { name: 'Ghost', disable: true }],
+  })
+  const tn = r.tools.map((x) => x.name).join()
+  if (tn !== 'screen_act,pwsh') throw new Error('名单内工具=' + tn)
+  const sa = r.tools.find((x) => x.name === 'screen_act')
+  if (!sa.low || sa.perCall !== 300) throw new Error('screen_act 应标低频: ' + JSON.stringify(sa))
+  if (r.tools.find((x) => x.name === 'pwsh').low) throw new Error('pwsh 不该标低频')
+  if (r.components.map((x) => x.name).join() !== 'TinyHuichartsLine') throw new Error('名单内组件=' + JSON.stringify(r.components))
 })
 
 test('draftEntries + summarizeParams + applyEntries: 写清单', () => {
@@ -222,6 +241,42 @@ test('runListTool: scan 返回候选与提醒文字；draft/apply 走通', () =>
   // 写入后再 scan：screen_act 已在清单（disable），不再列为候选
   const scan2 = runListTool({ cfg, kind: 'init', args: {} })
   if (scan2.includes('screen_act')) throw new Error('已在清单的不该再当候选')
+})
+
+test('runListTool update scan: 名单外/名单内分开，0 次不列，含缓存提示，维护工具不进候选', () => {
+  const dir = tmpDir('upd')
+  const cfg = loadConfig(path.join(dir, 'config.json'))
+  cfg.catalogDir = dir
+  cfg.sessionsRoot = path.join(dir, 'sessions')
+  const now = Date.now() - 5000
+  const log = path.join(cfg.sessionsRoot, '--cwd--', 'session-upd', 'session.v4.jsonl.zstd')
+  const events = [
+    { type: 'request/header', seq: 1, time: now, data: { header: { tools: [
+      { name: 'pwsh', description: '执行命令', parameters: { properties: { command: { type: 'string' } }, required: ['command'] } },
+      { name: 'screen_act', description: '操作桌面', parameters: { properties: { action: { type: 'string' } }, required: ['action'] } },
+      { name: 'capability_update', description: '增量更新清单', parameters: { properties: {} } },
+      { name: 'capability_init', description: '初始化清单', parameters: { properties: {} } },
+    ] } } },
+  ]
+  let seq = 2
+  for (let i = 0; i < 300; i++) events.push({ type: 'step/start', seq: seq++, time: now + i, data: {} })
+  for (let i = 0; i < 300; i++) events.push({ type: 'tool/call', seq: seq++, time: now + 500 + i, data: { name: 'pwsh' } })
+  events.push({ type: 'tool/call', seq: seq++, time: now + 900, data: { name: 'screen_act' } })
+  buildLog(log, events)
+  writeToolsCatalog(cfg, [
+    { name: 'screen_act', disable: true, category: '桌面', when: 'x' },
+    { name: 'qq_send_voice', disable: true, category: 'QQ', when: 'x' },
+    { name: 'capability_update', disable: true, category: '清单维护', when: 'x' },
+    { name: 'capability_init', disable: true, category: '清单维护', when: 'x' },
+  ])
+  const out = runListTool({ cfg, kind: 'update', args: {} })
+  if (!out.includes('一、名单外') || !out.includes('二、名单内')) throw new Error('update scan 没分两块: ' + out.slice(0, 400))
+  const inBlock = out.slice(out.indexOf('二、名单内'), out.indexOf('注意：'))
+  const outBlock = out.slice(out.indexOf('一、名单外'), out.indexOf('二、名单内'))
+  if (!inBlock.includes('screen_act') || !inBlock.includes('可考虑移出名单')) throw new Error('名单内应列 screen_act 并标低频: ' + inBlock)
+  if (out.includes('qq_send_voice')) throw new Error('名单内 0 次的不该列')
+  if (out.includes('capability_init') || inBlock.includes('capability_update') || outBlock.includes('capability_update')) throw new Error('清单维护工具不该出现在候选/名单内块')
+  if (!out.includes('前缀缓存')) throw new Error('缺少缓存提示')
 })
 
 for (const c of cases) {

@@ -10,7 +10,7 @@
 - **工具隐藏**：`disable: true` 的工具名会在处理器里从请求体 `tools` 数组删项。运行层（DSH 的工具注册表）里工具还在，所以模型按名字仍然可以调用——**隐藏 ≠ 禁用**（省下 schema 占的上下文，不丢能力）。
 - **组件隐藏**：配置 `components.hide: true` 时，从 `system` 里把 `genui:cards` 段（卡片组件说明书，约 5.8 万字）按起止锚点切掉，换成一行提示。隐藏后模型不知道组件 schema，就不会画卡片；查询到 schema 后照着输出即可（组件没有注册表校验）。
 - **查询**：常驻工具 `find_capability` 按类型 / 类别 / 标签 / 关键词查目录，**一层返回**（名字 + 自定义描述 + 参数要点；组件带 schema 与示例），总长度受 `queryMaxChars` 预算限制。目录里 `queryable: false` 的条目查询时不展示。
-- **清单维护**：`capability_init`（初始化）/ `capability_update`（增量，默认最近 7 天）逐帧扫会话 zstd 日志，统计工具调用次数、组件使用次数与总步数，把**低频**（步数/调用次数 > 100；0 次也算）列给用户确认，再整理字段、写入清单。
+- **清单维护**：`capability_init`（初始化）/ `capability_update`（增量，默认最近 7 天）逐帧扫会话 zstd 日志，统计工具调用次数、组件使用次数与总步数，把**低频**（步数/调用次数 > 100；0 次也算）列给用户确认，再整理字段、写入清单。两个清单维护工具自身（`capability_init` / `capability_update`）永远不列为候选；`capability_update` 的 scan 把「名单外低频候选」和「名单内条目（已 disable，窗口内有调用的才列，0 次不列）」分两块展示。
 
 ## 安装
 
@@ -40,7 +40,12 @@
 4. `mode: "draft"` + `selected`（名字，JSON 数组或逗号分隔）→ 返回整理好的字段（`name/disable/category/tags/when/params/schema`）给用户看，可按需改写。
 5. `mode: "apply"` + `entries`（条目 JSON 字符串，原样或改写后）→ 写入清单文件。
 
-增量用 `capability_update`，步骤一样，只统计最近 `days` 天（默认 7）。
+增量用 `capability_update`，步骤一样，只统计最近 `days` 天（默认 7）。它的 scan 输出分两块：
+
+- **一、名单外**：低频候选（规则同初始化，`capability_init` / `capability_update` 不列）。
+- **二、名单内**：清单里已 `disable: true` 的条目在本窗口内的调用次数与频率；**0 次的不列**，用来判断哪些可以移出名单（平均步数/次数 > 100 的会标注「可考虑移出名单」）。
+- 输出会注明：**添加 / 删除名单条目会改变发给上游的 `tools` 数组（或 `system` 里的组件段），会让前缀缓存基本整份失效一次**；建议每周或每月定时调用 `capability_update` 检查一次，不要频繁调用修改名单。
+- 移出名单：`mode: "apply"` + `entries` 传 `[{"kind":"tool","name":"…","disable":false}]`（组件用 `kind: "component"`）。
 
 ## 配置（`$DSH_HOME\capability-control\config.json`，热读）
 

@@ -63,12 +63,16 @@ export function summarizeParams(parameters) {
   return parts.join('; ')
 }
 
+// 清单维护工具自身：扫描时永远不列为候选（它们没必要移出名单）
+export const MAINTAIN_TOOLS = ['capability_init', 'capability_update']
+
 // 低频候选：步数/调用次数 > ratio（0 次算低频）
 export function lowFrequency({ stats, knownTools = [], knownComponents = [], ratio = 100, alreadyTool = new Set(), alreadyComponent = new Set() }) {
   const tools = []
   const toolNameSet = new Set([...knownTools.map((t) => t.name), ...Object.keys(stats.calls)])
   for (const name of toolNameSet) {
     if (alreadyTool.has(name)) continue
+    if (MAINTAIN_TOOLS.includes(name)) continue
     const calls = stats.calls[name] || 0
     if (calls > 0 && stats.steps / calls <= ratio) continue
     tools.push({ name, calls, steps: stats.steps, perCall: calls > 0 ? Number((stats.steps / calls).toFixed(1)) : null })
@@ -85,6 +89,32 @@ export function lowFrequency({ stats, knownTools = [], knownComponents = [], rat
   tools.sort(byCalls)
   comps.sort(byCalls)
   return { tools, components: comps }
+}
+
+// 名单内（已 disable）条目在统计窗口里的调用情况：给用户判断是否移出名单；0 次的不列；清单维护工具不算
+export function listInUse({ stats, listTools = [], listComponents = [], ratio = 100 }) {
+  const pick = (entries, counter) => {
+    const out = []
+    for (const e of entries) {
+      if (!e || e.disable !== true || !e.name) continue
+      if (MAINTAIN_TOOLS.includes(e.name)) continue
+      const calls = counter[e.name] || 0
+      if (calls <= 0) continue
+      out.push({
+        name: e.name,
+        calls,
+        steps: stats.steps,
+        perCall: Number((stats.steps / calls).toFixed(1)),
+        low: stats.steps / calls > ratio,
+      })
+    }
+    out.sort((a, b) => a.calls - b.calls || a.name.localeCompare(b.name))
+    return out
+  }
+  return {
+    tools: pick(listTools, stats.calls || {}),
+    components: pick(listComponents, stats.components || {}),
+  }
 }
 
 // 草稿条目：工具从 request/header 的定义抽；组件从 genui 组件清单抽
@@ -193,6 +223,8 @@ export function parseEntriesArg(v) {
 
 const REMIND = '注意：低频不一定是真低频——刚安装的插件工具还没调用过，此时显示低频，用一段时间后可能就不是了；隐藏（disable）不等于禁用，隐藏后模型按名字仍可调用。'
 
+const CACHE_NOTE = '缓存提示：添加/删除名单条目会改变发给上游的 tools 数组（或 system 里的组件段），会让前缀缓存基本整份失效一次（重算一次的开销通常大于省下的）；建议每周或每月定时调用 capability_update 检查一次，不要频繁调用修改名单。'
+
 function fmtLow(list, label) {
   if (!list.length) return '  ' + label + '：无候选'
   const lines = ['  ' + label + '：']
@@ -203,19 +235,37 @@ function fmtLow(list, label) {
   return lines.join('\n')
 }
 
-export function scanText({ kind, sid, days, stats, low }) {
+function fmtInList(list, label) {
+  if (!list.length) return '  ' + label + '：名单内没有在窗口期内被调用过的条目（0 次不列）'
+  const lines = ['  ' + label + '：']
+  for (const x of list) {
+    const tail = x.low ? '，已达低频，可考虑移出名单' : ''
+    lines.push('    - ' + x.name + '：调用 ' + x.calls + ' 次 / 步数 ' + x.steps + '（平均 ' + x.perCall + ' 步调用 1 次' + tail + '）')
+  }
+  return lines.join('\n')
+}
+
+export function scanText({ kind, sid, days, stats, low, inList = null }) {
   const scope = sid ? ('会话 ' + sid) : '全部会话'
+  const update = kind === 'update'
   const lines = []
-  lines.push('[' + kind + '] scan — 范围：' + scope + (kind === 'update' ? '，最近 ' + days + ' 天' : '，全部日志') + '；会话日志 ' + stats.sessions + ' 份（有事件的 ' + stats.sessionsWithEvents + ' 份），步数 ' + stats.steps)
-  lines.push('低频候选（步数/调用次数 > 100；0 次也算）：')
+  lines.push('[' + kind + '] scan — 范围：' + scope + (update ? '，最近 ' + days + ' 天' : '，全部日志') + '；会话日志 ' + stats.sessions + ' 份（有事件的 ' + stats.sessionsWithEvents + ' 份），步数 ' + stats.steps)
+  lines.push(update ? '一、名单外（低频候选，步数/调用次数 > 100；0 次也算）：' : '低频候选（步数/调用次数 > 100；0 次也算）：')
   lines.push(fmtLow(low.tools, '工具'))
   lines.push(fmtLow(low.components, '组件'))
+  if (update) {
+    lines.push('二、名单内（已在清单 disable 的条目，本窗口内调用情况；0 次的不列，用于判断是否移出名单）：')
+    lines.push(fmtInList(inList ? inList.tools : [], '工具'))
+    lines.push(fmtInList(inList ? inList.components : [], '组件'))
+  }
   lines.push(REMIND)
+  if (update) lines.push(CACHE_NOTE)
   if (low.tools.length || low.components.length) {
     lines.push('下一步：把用户确认要移入清单的名字，用 mode="draft" + selected（JSON 数组或逗号分隔）再调一次，查看整理出的字段信息。')
   } else {
     lines.push('没有低频候选。')
   }
+  if (update) lines.push('移出名单：用 mode="apply" + entries（JSON 数组，如 [{"kind":"tool","name":"…","disable":false}]；组件 kind="component"）把 disable 改回 false，下一轮恢复可见。')
   return lines.join('\n')
 }
 
@@ -245,10 +295,15 @@ export function runListTool({ cfg, kind, args = {} }) {
     const stats = collectStats({ sessionsRoot, sid, sinceMs })
     const knownTools = loadLatestToolDefs(sessionsRoot, sid)
     const knownComponents = loadKnownComponents(sessionsRoot, sid)
-    const alreadyTool = new Set(readToolsCatalog(cfg).filter((t) => t && t.disable === true).map((t) => t.name))
-    const alreadyComponent = new Set(readComponentsCatalog(cfg).filter((c) => c && c.disable === true).map((c) => c.name))
+    const toolsCatalog = readToolsCatalog(cfg)
+    const compsCatalog = readComponentsCatalog(cfg)
+    const alreadyTool = new Set(toolsCatalog.filter((t) => t && t.disable === true).map((t) => t.name))
+    const alreadyComponent = new Set(compsCatalog.filter((c) => c && c.disable === true).map((c) => c.name))
     const low = lowFrequency({ stats, knownTools, knownComponents, ratio, alreadyTool, alreadyComponent })
-    return scanText({ kind, sid, days, stats, low })
+    const inList = kind === 'update'
+      ? listInUse({ stats, listTools: toolsCatalog, listComponents: compsCatalog, ratio })
+      : null
+    return scanText({ kind, sid, days, stats, low, inList })
   }
 
   if (mode === 'draft') {
