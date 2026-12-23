@@ -23,6 +23,8 @@ export function create({ config = {} } = {}) {
       if (!body || isCompact) return {}
       const cfg = readCfg()
       if (!cfg || cfg.enabled === false) return {}
+      let sizeBefore = -1
+      try { sizeBefore = JSON.stringify(body).length } catch {}
       const toolsCatalog = readToolsCatalog(cfg)
       const rt = rewriteTools(body, toolsCatalog)
       const rc = rewriteComponents(body, cfg)
@@ -36,7 +38,15 @@ export function create({ config = {} } = {}) {
         log('[capability-control] skipped (history ref): ' + rt.skipped.join(','))
       }
       if (changed && typeof log === 'function') {
-        log('[capability-control] applied removed=' + ((rt.removed && rt.removed.length) || 0) + ' components=' + !!rc.changed + ' hint=' + hintAdded)
+        let sizeAfter = -1
+        try { sizeAfter = JSON.stringify(body).length } catch {}
+        log('[capability-control] applied removed=' + ((rt.removed && rt.removed.length) || 0) + ' components=' + !!rc.changed + ' hint=' + hintAdded + ' size=' + sizeBefore + '->' + sizeAfter)
+      }
+      if (!rc.changed && cfg.components && cfg.components.hide && typeof log === 'function') {
+        const sys = body.system
+        const kind = Array.isArray(sys) ? 'array(' + sys.length + ')' : typeof sys
+        const texts = Array.isArray(sys) ? sys.map((b) => (b && typeof b.text === 'string') ? b.text : '').join('\n') : (typeof sys === 'string' ? sys : '')
+        log('[capability-control] components anchor-not-found sys=' + kind + ' start=' + texts.includes(String(cfg.components.startAnchor || '')) + ' end=' + texts.includes(String(cfg.components.endAnchor || '')) + ' hasTask=' + texts.includes('任务说明') + ' len=' + texts.length + ' head=' + JSON.stringify(texts.slice(0, 60)))
       }
       if (!changed) return {}
       return { changed: true, meta: { ccRemovedTools: rt.removed, ccSkippedTools: rt.skipped || [], ccComponentsHidden: rc.changed, ccEntryHint: hintAdded } }
