@@ -124,6 +124,18 @@ test('components rewrite: 数组形式 + 找不到锚点不改', () => {
   if (rewriteComponents({ system: 'S E' }, { components: { hide: false, startAnchor: 'S', endAnchor: 'E' } }).changed) throw new Error('hide=false 不该改')
 })
 
+test('components rewrite: role=system 消息（DSH 把 system prompt 放 messages 里）', () => {
+  const cfg = { components: { hide: true, startAnchor: 'S', endAnchor: 'E', hint: 'H' } }
+  const body = { system: '小', messages: [{ role: 'user', content: 'u' }, { role: 'system', content: [{ type: 'text', text: 'a S b E c' }] }] }
+  const r = rewriteComponents(body, cfg)
+  if (!r.changed) throw new Error('messages/system 没改')
+  if (body.messages[1].content[0].text !== 'a H c') throw new Error('不对: ' + JSON.stringify(body.messages[1].content))
+  const body2 = { messages: [{ role: 'system', content: 'x S y E z' }] }
+  if (!rewriteComponents(body2, cfg).changed || body2.messages[0].content !== 'x H z') throw new Error('string content 不对')
+  const body3 = { messages: [{ role: 'user', content: 'S E' }] }
+  if (rewriteComponents(body3, cfg).changed) throw new Error('user 消息不该改')
+})
+
 test('collectStats: 合成 zstd 日志统计 steps / calls / components', () => {
   const root = tmpDir('sess')
   const log = path.join(root, '--cwd--', 'session-abc123', 'session.v4.jsonl.zstd')
