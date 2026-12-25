@@ -142,4 +142,24 @@
 node test/run.mjs
 ```
 
-目录结构：`lib\index.js` 插件入口（注册工具）；`src\config`；`src\catalog`；`src\tools`（工具目录查询 + 请求改写）；`src\components`（组件目录查询 + 请求改写）；`src\processor`（网关处理器模块）；`src\scan`（zstd 日志扫描统计）；`src\init`（清单初始化/增量核心）。
+## 目录结构
+
+```
+lib/index.js                     插件入口（按 agent 注册 find_capability / capability_init / capability_update）
+src/config/index.mjs             配置层：热读 $DSH_HOME/capability-control/config.json；sessions 覆盖（sid → role → 全局），fishesFile 解析
+src/catalog/store.mjs            目录与状态读写：tools/components.catalog.json、last-apply.json（无 BOM 原子写）
+src/hint/index.mjs               入口提示：system 开头插【隐藏能力提示】（类别 + 组件名 + 用法一句），已有则不重插
+src/processor/index.mjs          网关处理器（hooks.processors 加载）：tools → components → hint，写 last-apply.json 与日志
+src/tools/query.mjs              工具目录查询：类别 / 标签 / 关键词匹配 + 一层格式化（queryMaxChars 预算）
+src/tools/rewrite.mjs            工具隐藏：按目录 disable 从请求 tools 数组删项；historyToolRefs 历史引用保护（tool_addition / tool_removal）
+src/components/query.mjs         组件目录查询：同上（带 schema / example，支持 full）
+src/components/rewrite.mjs       组件隐藏：按 startAnchor / endAnchor 多候选切掉 genui:cards 段换一行提示（顶层 system 与 messages 里的 role=system 两处）
+src/scan/zstd.mjs                逐帧解压会话 zstd 日志（忽略尾部残帧）
+src/scan/stats.mjs               统计：step 数、工具调用次数、schemaJson 里的组件名
+src/init/plan.mjs                清单维护核心：loadLatestToolDefs / lowFrequency / listInUse / draftEntries / applyEntries / runListTool
+config/config.example.json       配置示例（全局 + tools / components / entryHint / debugLog）
+config/config.example.roles.json 按 role / sid 覆盖的示例（要先填 fishesFile）
+config/fishes.example.json       fishes.json 形状范例（subject / core / tech / search / test 的 session）
+config/catalogs/*.example.json   工具 / 组件目录示例（已含 capability_init / capability_update 两条 disable）
+test/run.mjs                     自测：node test/run.mjs
+```
