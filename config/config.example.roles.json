@@ -16,7 +16,7 @@
 //   "entryHint": false               覆盖全局 entryHint
 {
   // 想让 "tech" / "test" 这类 role 键生效，必须填这一行（指向本机的鱼类绑定文件）
-  "fishesFile": "E:/rpg/dsh/dafeiyu/_classes/fishes.json",
+  "fishesFile": "<你的目录>/_classes/fishes.json",
   "sessions": {
     // 1) 按 role：研发会话不隐藏 web_search / ctx_thin，另外多隐藏一个工具
     "tech": {

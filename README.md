@@ -39,8 +39,8 @@
    ```json
    {
      "id": "capability-control",
-     "module": "E:/rpg/dsh/publish/dsh-capability-control/src/processor/index.mjs",
-     "config": { "configPath": "E:/rpg/dsh/dsh-home/capability-control/config.json" }
+     "module": "<dsh-capability-control 的安装路径>/src/processor/index.mjs",
+     "config": { "configPath": "<DSH_HOME>/capability-control/config.json" }
    }
    ```
 
@@ -117,7 +117,7 @@
 
 ```json
 {
-  "fishesFile": "E:/rpg/dsh/dafeiyu/_classes/fishes.json",
+  "fishesFile": "<你的目录>/_classes/fishes.json",
   "sessions": {
     "tech": { "toolsExclude": ["web_search", "ctx_thin"] },
     "test": { "tools": { "hide": false }, "components": { "hide": false }, "entryHint": false },

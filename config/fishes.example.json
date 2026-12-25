@@ -2,23 +2,23 @@
   "fishes": {
     "subject": {
       "name": "主会话",
-      "session": "session-00c9239d-fe93-41ed-892e-a15e47d5d234"
+      "session": "session-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
     },
     "core": {
       "name": "核心会话",
-      "session": "session-83a575dc-51de-4c9e-95bf-9b077df030fe"
+      "session": "session-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
     },
     "tech": {
       "name": "研发会话",
-      "session": "session-24c1fbf0-4823-42d8-b71e-cafef8c2b5a6"
+      "session": "session-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
     },
     "search": {
       "name": "检索会话",
-      "session": "session-2775aa94-3fb2-418d-bd22-79429668d6ee"
+      "session": "session-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
     },
     "test": {
       "name": "测试会话",
-      "session": "session-f419f986-b1b2-4da1-b5a9-f6b23e33fc98"
+      "session": "session-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
     }
   }
 }
